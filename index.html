@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DaliDash — L'authenticité par la rencontre croisée</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Barre de navigation supérieure -->
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">D</span>
+        <div>
+          <strong class="brand-name">DaliDash</strong>
+          <span class="brand-tag">Rencontres & Carnets Croisés</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-view="explore">Rencontres ouvertes</button>
+        <button class="nav-btn" data-view="publish">Annoncer un créneau</button>
+        <button class="nav-btn" data-view="carnet">Carnet Croisé</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Bandeau d'intention fondatrice -->
+    <section class="manifesto no-print">
+      <p class="manifesto-eyebrow">Zéro notation · Zéro algorithme de foule</p>
+      <h1>La valeur d’un échange se prouve sur le terrain, pas par le nombre d’avis.</h1>
+      <p class="manifesto-sub">
+        DaliDash relie des professionnels de passage et des entreprises locales autour d’un temps d’échange réel.
+        À la fin, chacun repart avec le <strong>Carnet Croisé</strong> : le témoignage réciproque et vérifiable de ce qu’ils se sont apporté.
+      </p>
+    </section>
+
+    <!-- VUE 1 : EXPLORER LES CRÉNEAUX -->
+    <section id="view-explore" class="view active no-print">
+      <div class="section-head">
+        <h2>Créneaux d’échange disponibles</h2>
+        <div class="filter-bar">
+          <select id="filter-role">
+            <option value="all">Tous les profils</option>
+            <option value="specialiste">Spécialiste de passage</option>
+            <option value="entreprise">Entreprise / Projet local</option>
+          </select>
+          <input type="text" id="filter-city" placeholder="Filtrer par ville (ex. Douala, Yaoundé)..." />
+        </div>
+      </div>
+
+      <div id="listings-grid" class="cards-grid">
+        <!-- Exemple de carte de démonstration avant connexion Supabase -->
+        <article class="card">
+          <div class="card-meta">
+            <span class="badge badge-expert">Spécialiste de passage</span>
+            <span class="card-location">Douala · 12 – 16 Déc.</span>
+          </div>
+          <h3>Marc-Antoine K. — Architecture Logistique & Chaîne d'approvisionnement</h3>
+          <p class="card-desc">
+            De passage à Douala pour 5 jours. Disponible pour échanger physiquement avec des PME locales sur l'optimisation de leurs flux et stocks, sans engagement commercial.
+          </p>
+          <div class="card-footer">
+            <span class="card-topic">Sujet : Flux & Organisation</span>
+            <button class="btn-outline" onclick="openConnectModal('Marc-Antoine K.')">Proposer un échange</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-meta">
+            <span class="badge badge-company">Entreprise locale</span>
+            <span class="card-location">Yaoundé · Ouvert cette semaine</span>
+          </div>
+          <h3>Atelier Kora — Transformation Agroalimentaire</h3>
+          <p class="card-desc">
+            Nous ouvrons notre atelier à un spécialiste du conditionnement ou de la qualité pour un regard extérieur constructif autour d'un café et d'une visite terrain.
+          </p>
+          <div class="card-footer">
+            <span class="card-topic">Sujet : Conditionnement & Qualité</span>
+            <button class="btn-outline" onclick="openConnectModal('Atelier Kora')">Proposer un échange</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- VUE 2 : PUBLIER UNE DISPONIBILITÉ -->
+    <section id="view-publish" class="view no-print">
+      <div class="form-card">
+        <h2>Annoncer un créneau de partage physique</h2>
+        <p class="form-intro">Pas de CV à téléverser : indiquez simplement qui vous êtes, où vous serez et sur quel sujet vous souhaitez échanger.</p>
+
+        <form id="publish-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pub-role">Vous intervenez en tant que</label>
+              <select id="pub-role" required>
+                <option value="specialiste">Spécialiste / Professionnel de passage</option>
+                <option value="entreprise">Entreprise / Porteur de projet</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pub-name">Votre nom ou nom de l'entreprise</label>
+              <input type="text" id="pub-name" placeholder="Ex. Claire N. ou Studio Bikutsi" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pub-specialty">Votre domaine / Activité</label>
+              <input type="text" id="pub-specialty" placeholder="Ex. Finance d'entreprise, Design produit..." required />
+            </div>
+            <div class="form-group">
+              <label for="pub-city">Ville de rencontre</label>
+              <input type="text" id="pub-city" placeholder="Ex. Douala" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pub-dates">Période de disponibilité</label>
+            <input type="text" id="pub-dates" placeholder="Ex. Du 4 au 8 décembre 2026" required />
+          </div>
+
+          <div class="form-group">
+            <label for="pub-bio">Ce que vous proposez de partager lors de cette rencontre</label>
+            <textarea id="pub-bio" rows="4" placeholder="Décrivez l'esprit de l'échange souhaité, les questions que vous aimez explorer..." required></textarea>
+          </div>
+
+          <button type="submit" class="btn-primary">Publier ce créneau sur DaliDash</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VUE 3 : LE CARNET CROISÉ (FICHE RÉCIPROQUE EXPORTABLE) -->
+    <!-- VUE 3 : LE CARNET CROISÉ (FICHE RÉCIPROQUE EXPORTABLE & DYNAMIQUE) -->
+    <section id="view-carnet" class="view">
+      <div class="carnet-toolbar no-print">
+        <div>
+          <h2>Le Carnet Croisé</h2>
+          <p>Trace authentique et réciproque d’une rencontre physique. Chaque fiche possède un lien unique partageable.</p>
+        </div>
+        <div class="carnet-actions">
+          <select id="carnet-selector" aria-label="Choisir un carnet enregistré">
+            <option value="demo">Exemple : Hélène M. ⇄ Maison Nyambe</option>
+          </select>
+          <button class="btn-outline" id="btn-toggle-carnet-form">+ Rédiger un Carnet</button>
+          <button class="btn-outline" id="btn-copy-link">Copier le lien</button>
+          <button class="btn-primary" onclick="window.print()">Exporter / Imprimer (A4)</button>
+        </div>
+      </div>
+
+      <!-- Formulaire de création d'un Carnet Croisé (masqué par défaut) -->
+      <div id="carnet-creator" class="form-card hidden no-print" style="margin-bottom: 28px; max-width: 100%;">
+        <h3>Consigner une rencontre réelle (Carnet Croisé)</h3>
+        <p class="form-intro">Renseignez le cadre de la rencontre et les deux regards réciproques des participants.</p>
+
+        <form id="carnet-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-city">Ville de la rencontre</label>
+              <input type="text" id="c-city" placeholder="Ex. Douala" required />
+            </div>
+            <div class="form-group">
+              <label for="c-period">Période / Mois</label>
+              <input type="text" id="c-period" placeholder="Ex. Novembre 2026" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-spec-name">Nom du spécialiste</label>
+              <input type="text" id="c-spec-name" placeholder="Ex. Hélène M." required />
+            </div>
+            <div class="form-group">
+              <label for="c-spec-role">Domaine du spécialiste</label>
+              <input type="text" id="c-spec-role" placeholder="Ex. Stratégie Commerciale & Distribution" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-comp-name">Entreprise / Projet accueillant</label>
+              <input type="text" id="c-comp-name" placeholder="Ex. Maison Nyambe" required />
+            </div>
+            <div class="form-group">
+              <label for="c-comp-act">Activité & Ville de l'entreprise</label>
+              <input type="text" id="c-comp-act" placeholder="Ex. Artisanat & Mobilier · Douala" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="c-context">Cadre concret de la rencontre</label>
+            <input type="text" id="c-context" placeholder="Ex. Échange physique de 2 demi-journées autour des partenariats distributeurs." required />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-spec-review">Regard du spécialiste sur l'entreprise</label>
+              <textarea id="c-spec-review" rows="4" placeholder="Ce que le spécialiste a observé et apprécié dans la démarche de l'entreprise..." required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="c-comp-review">Regard de l'entreprise sur le spécialiste</label>
+              <textarea id="c-comp-review" rows="4" placeholder="Ce que l'échange physique avec ce spécialiste a concrètement apporté..." required></textarea>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn-primary">Enregistrer et générer le Carnet Croisé</button>
+            <button type="button" class="btn-outline" id="btn-cancel-carnet">Annuler</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Document Miroir -->
+      <article class="carnet-sheet" id="carnet-document">
+        <div class="carnet-header">
+          <div>
+            <span class="carnet-stamp">DALIDASH · CARNET CROISÉ D’EXPÉRIENCE</span>
+            <h3 class="carnet-title">Réciprocité d’échange validée sur le terrain</h3>
+          </div>
+          <div class="carnet-ref">
+            <span>Réf. <strong id="doc-ref">#DD-2026-001</strong></span>
+            <span id="doc-meta">Douala · Novembre 2026</span>
+          </div>
+        </div>
+
+        <div class="carnet-context">
+          <div class="protagonist">
+            <span class="role-label">Spécialiste</span>
+            <strong id="doc-spec-name">Hélène M.</strong>
+            <p id="doc-spec-role">Stratégie Commerciale & Distribution</p>
+          </div>
+          <div class="context-divider">⇄</div>
+          <div class="protagonist">
+            <span class="role-label">Entreprise accueillante</span>
+            <strong id="doc-comp-name">Maison Nyambe</strong>
+            <p id="doc-comp-act">Artisanat & Mobilier contemporain · Douala</p>
+          </div>
+        </div>
+
+        <div class="carnet-subject">
+          <strong>Cadre de la rencontre :</strong> <span id="doc-context">Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.</span>
+        </div>
+
+        <!-- Les deux éloges en miroir -->
+        <div class="mirror-grid">
+          <div class="mirror-box">
+            <div class="mirror-head">
+              <span class="mirror-author" id="doc-m1-author">Regard de Hélène M.</span>
+              <span class="mirror-target" id="doc-m1-target">sur Maison Nyambe</span>
+            </div>
+            <blockquote id="doc-m1-quote">
+              « Une équipe d'une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète. »
+            </blockquote>
+            <div class="mirror-sign">Témoignage signé · Échange réel confirmé</div>
+          </div>
+
+          <div class="mirror-box">
+            <div class="mirror-head">
+              <span class="mirror-author" id="doc-m2-author">Regard de Maison Nyambe</span>
+              <span class="mirror-target" id="doc-m2-target">sur Hélène M.</span>
+            </div>
+            <blockquote id="doc-m2-quote">
+              « Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange. »
+            </blockquote>
+            <div class="mirror-sign">Témoignage signé · Échange réel confirmé</div>
+          </div>
+        </div>
+
+        <footer class="carnet-footer">
+          <span>Document généré par <strong>DaliDash</strong> — Aucune note chiffrée, uniquement le témoignage réciproque des participants.</span>
+        </footer>
+      </article>
+    </section>
+
+  </main>
+
+ <!-- MODALE DE PRISE DE CONTACT -->
+ <div id="connect-modal" class="modal hidden">
+  <div class="modal-box">
+    <h3>Proposer un échange physique</h3>
+    <p id="modal-target-text"></p>
+    <div class="form-group">
+      <label for="modal-contact">Votre nom & moyen de contact (WhatsApp / Email)</label>
+      <input type="text" id="modal-contact" placeholder="Ex. Vincent O. · +237 6XX XX XX XX" />
+    </div>
+    <div class="form-group">
+      <label for="modal-message">Votre message d'introduction</label>
+      <textarea id="modal-message" rows="3" placeholder="Ex. Bonjour, je suis disponible jeudi matin autour d'un café pour échanger sur ce sujet..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeConnectModal()">Annuler</button>
+      <button class="btn-primary" id="btn-send-invite" onclick="confirmConnect()">Envoyer l'invitation</button>
+    </div>
+  </div>
+</div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
