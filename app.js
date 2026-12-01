@@ -439,10 +439,284 @@ publishForm.addEventListener('submit', async (e) => {
   switchView('explore');
 });
 
-// --- 6. MES ÉCHANGES (INVITATIONS + STATUTS) ---
+// --- 6. MES ÉCHANGES (INVITATIONS + STATUTS + MESSAGERIE DE PRÉPARATION) ---
 const exchangesList = document.getElementById('exchanges-list');
 const refreshExchangesBtn = document.getElementById('btn-refresh-exchanges');
 const filterExchangeStatus = document.getElementById('filter-exchange-status');
+const threadPanel = document.getElementById('exchange-thread-panel');
+const threadTitle = document.getElementById('thread-title');
+const threadSubtitle = document.getElementById('thread-subtitle');
+const threadMessagesEl = document.getElementById('thread-messages');
+const threadMessageForm = document.getElementById('thread-message-form');
+const closeThreadBtn = document.getElementById('btn-close-thread');
+<!-- VUE 2B : MES ÉCHANGES (INVITATIONS ENREGISTRÉES) -->
+    <section id="view-exchanges" class="view no-print">
+      <div class="section-head">
+        <h2>Mes Échanges & Propositions</h2>
+        <div class="filter-bar">
+          <select id="filter-exchange-status">
+            <option value="all">Tous les statuts</option>
+            <option value="en_attente">En attente</option>
+            <option value="convenu">Échange convenu</option>
+            <option value="effectue">Rencontre effectuée</option>
+          </select>
+          <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+        </div>
+      </div>
+
+      <div id="exchanges-list" class="cards-grid">
+        <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
+      </div>
+
+      <!-- Fil de messagerie pour préparer le rendez-vous -->
+      <div id="exchange-thread-panel" class="form-card hidden" style="margin-top: 28px; max-width: 100%;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <h3 id="thread-title">Préparer le rendez-vous</h3>
+            <p id="thread-subtitle" class="form-intro" style="margin: 4px 0 0 0;"></p>
+          </div>
+          <button type="button" class="btn-outline" id="btn-close-thread">Fermer la discussion</button>
+        </div>
+
+        <div id="thread-messages" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; padding: 12px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
+          <p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>
+        </div>
+
+        <form id="thread-message-form">
+          <div class="form-group">
+            <label for="thread-sender">Votre nom ou signature</label>
+            <input type="text" id="thread-sender" placeholder="Ex. Vincent O. ou Maison Nyambe" required />
+          </div>
+          <div class="form-group">
+            <label for="thread-body">Message pour caler le cadre, le lieu ou l'heure</label>
+            <textarea id="thread-body" rows="3" placeholder="Ex. On se retrouve jeudi à 10h à Bastos ou à l'atelier pour faire le point sur les flux ?" required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Envoyer le message</button>
+        </form>
+      </div>
+    </section>
+let activeExchangeId = null;
+
+function renderExchanges() {
+  if (!exchangesList) return;
+  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
+
+  const visibleExchanges = exchanges.filter(inv => {
+    const st = inv.status || 'en_attente';
+    return statusFilter === 'all' || st === statusFilter;
+  });
+
+  if (visibleExchanges.length === 0) {
+    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
+    return;
+  }
+
+  exchangesList.innerHTML = visibleExchanges.map(inv => {
+    const st = inv.status || 'en_attente';
+    const safeJsTarget = String(inv.target_name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `
+      <article class="card">
+        <div class="card-meta">
+          <span class="badge badge-expert">${escapeHtml(getExchangeStatusLabel(st))}</span>
+          <span class="card-location">Pour : ${escapeHtml(inv.target_name || 'Profil')}</span>
+        </div>
+        <h3>De : ${escapeHtml(inv.sender_contact || 'Contact')}</h3>
+        <p class="card-desc">${escapeHtml(inv.message || '')}</p>
+        <div class="card-footer">
+          <select aria-label="Statut de l'échange" onchange="updateExchangeStatus(${inv.id}, this.value)">
+            <option value="en_attente" ${st === 'en_attente' ? 'selected' : ''}>En attente</option>
+            <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
+            <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
+          </select>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-outline" onclick="openExchangeThread(${inv.id})">
+              Discuter / Caler RDV
+            </button>
+            <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
+              Rédiger un Carnet
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+async function loadThreadMessages(invitationId) {
+  if (!threadMessagesEl) return;
+  const inv = exchanges.find(item => item.id === invitationId);
+
+  const initialNote = inv && inv.message
+    ? `
+      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
+          <strong>${escapeHtml(inv.sender_contact || 'Initiateur')}</strong> · Proposition initiale
+        </div>
+        <div style="font-size: 0.9rem;">${escapeHtml(inv.message)}</div>
+      </div>
+    `
+    : '';
+
+  if (!supabaseClient) {
+    threadMessagesEl.innerHTML = initialNote || `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour charger les messages.</p>`;
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('exchange_messages')
+    .select('*')
+    .eq('invitation_id', invitationId)
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    threadMessagesEl.innerHTML = initialNote + `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement messages : ${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  const repliesHtml = (data || []).map(msg => {
+    const dateLabel = msg.created_at ? new Date(msg.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
+    return `
+      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
+          <strong>${escapeHtml(msg.sender_name || 'Participant')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
+        </div>
+        <div style="font-size: 0.9rem;">${escapeHtml(msg.body || '')}</div>
+      </div>
+    `;
+  }).join('');
+
+  threadMessagesEl.innerHTML = (initialNote + repliesHtml) || `<p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>`;
+  threadMessagesEl.scrollTop = threadMessagesEl.scrollHeight;
+}
+
+window.openExchangeThread = async function(invitationId) {
+  activeExchangeId = invitationId;
+  const inv = exchanges.find(item => item.id === invitationId);
+  if (!threadPanel || !inv) return;
+
+  threadTitle.textContent = `Préparer l'échange avec ${inv.target_name || 'ce profil'}`;
+  threadSubtitle.textContent = `Initier par ${inv.sender_contact || 'un membre'} — Calez ici le lieu, l'horaire et les sujets du rendez-vous.`;
+
+  const senderInput = document.getElementById('thread-sender');
+  if (senderInput && currentProfile?.full_name) {
+    senderInput.value = currentProfile.full_name;
+  }
+
+  threadPanel.classList.remove('hidden');
+  await loadThreadMessages(invitationId);
+  threadPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+if (closeThreadBtn && threadPanel) {
+  closeThreadBtn.addEventListener('click', () => {
+    activeExchangeId = null;
+    threadPanel.classList.add('hidden');
+  });
+}
+
+if (threadMessageForm) {
+  threadMessageForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeExchangeId) return;
+
+    const senderInput = document.getElementById('thread-sender');
+    const bodyInput = document.getElementById('thread-body');
+    const senderName = senderInput ? senderInput.value.trim() : '';
+    const bodyText = bodyInput ? bodyInput.value.trim() : '';
+
+    if (!senderName || !bodyText) return;
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient.from('exchange_messages').insert([
+        {
+          invitation_id: activeExchangeId,
+          sender_name: senderName,
+          sender_user_id: currentUser ? currentUser.id : null,
+          body: bodyText
+        }
+      ]);
+
+      if (error) {
+        alert("Erreur lors de l'envoi du message : " + error.message);
+        return;
+      }
+    }
+
+    if (bodyInput) bodyInput.value = '';
+    await loadThreadMessages(activeExchangeId);
+  });
+}
+
+window.updateExchangeStatus = async function(id, nextStatus) {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient
+    .from('invitations')
+    .update({ status: nextStatus })
+    .eq('id', id);
+
+  if (error) {
+    alert('Impossible de mettre à jour le statut : ' + error.message);
+    return;
+  }
+
+  exchanges = exchanges.map(item => item.id === id ? { ...item, status: nextStatus } : item);
+  renderExchanges();
+};
+
+window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
+  editingCarnetRef = null;
+  linkedExchangeId = exchangeId;
+  switchView('carnet');
+  if (carnetCreator) {
+    carnetForm.reset();
+    document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
+    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
+    carnetCreator.classList.remove('hidden');
+  }
+  const compInput = document.getElementById('c-comp-name');
+  if (compInput && partnerName) {
+    compInput.value = partnerName;
+  }
+  const specInput = document.getElementById('c-spec-name');
+  if (specInput && currentProfile?.full_name) {
+    specInput.value = currentProfile.full_name;
+  }
+  const cityInput = document.getElementById('c-city');
+  if (cityInput && currentProfile?.city) {
+    cityInput.value = currentProfile.city;
+  }
+  document.getElementById('c-spec-validated').checked = true;
+  document.getElementById('c-comp-validated').checked = false;
+};
+
+async function loadExchanges() {
+  if (!exchangesList) return;
+  if (!supabaseClient) {
+    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('invitations')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  exchanges = data || [];
+  renderExchanges();
+}
+
+if (refreshExchangesBtn) {
+  refreshExchangesBtn.addEventListener('click', loadExchanges);
+}
+
+if (filterExchangeStatus) {
+  filterExchangeStatus.addEventListener('change', renderExchanges);
+}
 
 function renderExchanges() {
   if (!exchangesList) return;
