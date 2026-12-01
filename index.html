@@ -25,6 +25,7 @@
       <nav class="nav-tabs">
         <button class="nav-btn active" data-view="explore">Rencontres ouvertes</button>
         <button class="nav-btn" data-view="publish">Annoncer un créneau</button>
+        <button class="nav-btn" data-view="exchanges">Mes Échanges</button>
         <button class="nav-btn" data-view="carnet">Carnet Croisé</button>
       </nav>
     </div>
@@ -32,12 +33,65 @@
 
   <main class="container">
 
+    <!-- Bandeau compte / connexion -->
+    <section id="account-bar" class="form-card no-print" style="margin-top: 20px; margin-bottom: 24px; max-width: 100%;">
+      <div id="auth-logged-out">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <strong>Compte DaliDash</strong>
+            <p class="form-intro" style="margin: 4px 0 0 0;">Connectez-vous ou créez un compte pour rattacher vos créneaux, vos échanges et votre profil.</p>
+          </div>
+          <button type="button" class="btn-outline" id="btn-toggle-auth-form">Connexion / Inscription</button>
+        </div>
+
+        <form id="auth-form" class="hidden" style="margin-top: 16px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="auth-name">Nom complet (pour l'inscription)</label>
+              <input type="text" id="auth-name" placeholder="Ex. Vincent O." />
+            </div>
+            <div class="form-group">
+              <label for="auth-role">Statut de profil</label>
+              <select id="auth-role">
+                <option value="talent_local">Talent local disponible</option>
+                <option value="specialiste">Spécialiste de passage</option>
+                <option value="entreprise">Entreprise / Projet local</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="auth-email">Adresse e-mail</label>
+              <input type="email" id="auth-email" placeholder="vous@exemple.com" required />
+            </div>
+            <div class="form-group">
+              <label for="auth-password">Mot de passe</label>
+              <input type="password" id="auth-password" placeholder="Minimum 6 caractères" required />
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <button type="submit" class="btn-primary" id="btn-login">Se connecter</button>
+            <button type="button" class="btn-outline" id="btn-signup">Créer un compte</button>
+          </div>
+          <p id="auth-status" class="form-intro" style="margin-top: 10px;"></p>
+        </form>
+      </div>
+
+      <div id="auth-logged-in" class="hidden" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <span>Connecté en tant que <strong id="user-display-name">Membre</strong></span>
+          <span id="user-display-role" class="badge badge-expert" style="margin-left: 8px;"></span>
+        </div>
+        <button type="button" class="btn-outline" id="btn-logout">Se déconnecter</button>
+      </div>
+    </section>
+
     <!-- Bandeau d'intention fondatrice -->
     <section class="manifesto no-print">
       <p class="manifesto-eyebrow">Zéro notation · Zéro algorithme de foule</p>
       <h1>La valeur d’un échange se prouve sur le terrain, pas par le nombre d’avis.</h1>
       <p class="manifesto-sub">
-        DaliDash relie des professionnels de passage et des entreprises locales autour d’un temps d’échange réel.
+        DaliDash relie des professionnels de passage, des talents locaux et des entreprises autour d’un temps d’échange réel.
         À la fin, chacun repart avec le <strong>Carnet Croisé</strong> : le témoignage réciproque et vérifiable de ce qu’ils se sont apporté.
       </p>
     </section>
@@ -50,6 +104,7 @@
           <select id="filter-role">
             <option value="all">Tous les profils</option>
             <option value="specialiste">Spécialiste de passage</option>
+            <option value="talent_local">Talent local disponible</option>
             <option value="entreprise">Entreprise / Projet local</option>
           </select>
           <input type="text" id="filter-city" placeholder="Filtrer par ville (ex. Douala, Yaoundé)..." />
@@ -57,7 +112,6 @@
       </div>
 
       <div id="listings-grid" class="cards-grid">
-        <!-- Exemple de carte de démonstration avant connexion Supabase -->
         <article class="card">
           <div class="card-meta">
             <span class="badge badge-expert">Spécialiste de passage</span>
@@ -102,6 +156,7 @@
               <label for="pub-role">Vous intervenez en tant que</label>
               <select id="pub-role" required>
                 <option value="specialiste">Spécialiste / Professionnel de passage</option>
+                <option value="talent_local">Talent local disponible</option>
                 <option value="entreprise">Entreprise / Porteur de projet</option>
               </select>
             </div>
@@ -137,7 +192,17 @@
       </div>
     </section>
 
-    <!-- VUE 3 : LE CARNET CROISÉ (FICHE RÉCIPROQUE EXPORTABLE) -->
+    <!-- VUE 2B : MES ÉCHANGES (INVITATIONS ENREGISTRÉES) -->
+    <section id="view-exchanges" class="view no-print">
+      <div class="section-head">
+        <h2>Mes Échanges & Propositions</h2>
+        <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+      </div>
+      <div id="exchanges-list" class="cards-grid">
+        <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
+      </div>
+    </section>
+
     <!-- VUE 3 : LE CARNET CROISÉ (FICHE RÉCIPROQUE EXPORTABLE & DYNAMIQUE) -->
     <section id="view-carnet" class="view">
       <div class="carnet-toolbar no-print">
@@ -174,11 +239,11 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label for="c-spec-name">Nom du spécialiste</label>
+              <label for="c-spec-name">Nom du spécialiste ou talent</label>
               <input type="text" id="c-spec-name" placeholder="Ex. Hélène M." required />
             </div>
             <div class="form-group">
-              <label for="c-spec-role">Domaine du spécialiste</label>
+              <label for="c-spec-role">Domaine du spécialiste ou talent</label>
               <input type="text" id="c-spec-role" placeholder="Ex. Stratégie Commerciale & Distribution" required />
             </div>
           </div>
@@ -201,12 +266,12 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label for="c-spec-review">Regard du spécialiste sur l'entreprise</label>
-              <textarea id="c-spec-review" rows="4" placeholder="Ce que le spécialiste a observé et apprécié dans la démarche de l'entreprise..." required></textarea>
+              <label for="c-spec-review">Regard du spécialiste ou talent sur l'entreprise</label>
+              <textarea id="c-spec-review" rows="4" placeholder="Ce que le spécialiste ou talent a observé et apprécié dans la démarche de l'entreprise..." required></textarea>
             </div>
             <div class="form-group">
-              <label for="c-comp-review">Regard de l'entreprise sur le spécialiste</label>
-              <textarea id="c-comp-review" rows="4" placeholder="Ce que l'échange physique avec ce spécialiste a concrètement apporté..." required></textarea>
+              <label for="c-comp-review">Regard de l'entreprise sur le spécialiste ou talent</label>
+              <textarea id="c-comp-review" rows="4" placeholder="Ce que l'échange physique avec ce profil a concrètement apporté..." required></textarea>
             </div>
           </div>
 
@@ -232,7 +297,7 @@
 
         <div class="carnet-context">
           <div class="protagonist">
-            <span class="role-label">Spécialiste</span>
+            <span class="role-label">Spécialiste / Talent</span>
             <strong id="doc-spec-name">Hélène M.</strong>
             <p id="doc-spec-role">Stratégie Commerciale & Distribution</p>
           </div>
