@@ -623,8 +623,13 @@ cancelCarnetBtn.addEventListener('click', () => {
 carnetForm.addEventListener('submit', async (e) => {
   e.preventDefault();
 
-  const randomCode = 'DD-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random() * 900));
-
+ const randomCode =
+  'DD-' +
+  new Date().getFullYear() +
+  '-' +
+  String(Math.floor(100 + Math.random() * 900)) +
+  '-' +
+  Math.random().toString(36).slice(2, 5).toUpperCase();
   const newCarnet = {
     ref_code: randomCode,
     city: document.getElementById('c-city').value.trim(),
