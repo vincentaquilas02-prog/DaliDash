@@ -37,10 +37,19 @@ const demoCarnet = {
 
 let listings = [];
 let carnets = [demoCarnet];
+let exchanges = [];
 let currentCarnet = demoCarnet;
 let selectedTargetName = '';
 let currentUser = null;
 let currentProfile = null;
+
+function escapeHtml(value = '') {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function getRoleLabel(role) {
   if (role === 'specialiste') return 'Spécialiste de passage';
@@ -52,6 +61,12 @@ function getRoleBadgeClass(role) {
   if (role === 'specialiste') return 'badge-expert';
   if (role === 'talent_local') return 'badge-talent';
   return 'badge-company';
+}
+
+function getExchangeStatusLabel(status) {
+  if (status === 'convenu') return 'Échange convenu';
+  if (status === 'effectue') return 'Rencontre effectuée';
+  return 'En attente';
 }
 
 // --- 2. NAVIGATION ENTRE LES ONGLETS ---
@@ -84,6 +99,10 @@ const signupBtn = document.getElementById('btn-signup');
 const logoutBtn = document.getElementById('btn-logout');
 const userDisplayName = document.getElementById('user-display-name');
 const userDisplayRole = document.getElementById('user-display-role');
+const userDisplayMeta = document.getElementById('user-display-meta');
+const toggleProfileEditBtn = document.getElementById('btn-toggle-profile-edit');
+const profileEditForm = document.getElementById('profile-edit-form');
+const profileSaveStatus = document.getElementById('profile-save-status');
 
 if (toggleAuthFormBtn && authForm) {
   toggleAuthFormBtn.addEventListener('click', () => {
@@ -91,14 +110,31 @@ if (toggleAuthFormBtn && authForm) {
   });
 }
 
+if (toggleProfileEditBtn && profileEditForm) {
+  toggleProfileEditBtn.addEventListener('click', () => {
+    profileEditForm.classList.toggle('hidden');
+    if (profileSaveStatus) profileSaveStatus.textContent = '';
+  });
+}
+
 function applyProfileToForm() {
   const pubNameInput = document.getElementById('pub-name');
   const pubRoleSelect = document.getElementById('pub-role');
-  if (currentProfile && pubNameInput && !pubNameInput.value.trim()) {
+  const pubCityInput = document.getElementById('pub-city');
+  const pubSpecialtyInput = document.getElementById('pub-specialty');
+
+  if (!currentProfile) return;
+  if (pubNameInput && !pubNameInput.value.trim()) {
     pubNameInput.value = currentProfile.full_name || '';
   }
-  if (currentProfile && pubRoleSelect && currentProfile.role) {
+  if (pubRoleSelect && currentProfile.role) {
     pubRoleSelect.value = currentProfile.role;
+  }
+  if (pubCityInput && !pubCityInput.value.trim() && currentProfile.city) {
+    pubCityInput.value = currentProfile.city;
+  }
+  if (pubSpecialtyInput && !pubSpecialtyInput.value.trim() && currentProfile.specialty) {
+    pubSpecialtyInput.value = currentProfile.specialty;
   }
 }
 
@@ -108,15 +144,31 @@ function renderAuthUI() {
   if (currentUser) {
     authLoggedOut.classList.add('hidden');
     authLoggedIn.classList.remove('hidden');
+
     const displayName = currentProfile?.full_name || currentUser.email || 'Membre';
     const role = currentProfile?.role || 'talent_local';
+    const city = currentProfile?.city || '';
+    const specialty = currentProfile?.specialty || '';
+
     userDisplayName.textContent = displayName;
     userDisplayRole.textContent = getRoleLabel(role);
     userDisplayRole.className = `badge ${getRoleBadgeClass(role)}`;
+
+    if (userDisplayMeta) {
+      const parts = [city, specialty].filter(Boolean);
+      userDisplayMeta.textContent = parts.length > 0 ? `· ${parts.join(' · ')}` : '';
+    }
+
+    const profCityInput = document.getElementById('prof-city');
+    const profSpecInput = document.getElementById('prof-specialty');
+    if (profCityInput) profCityInput.value = city;
+    if (profSpecInput) profSpecInput.value = specialty;
+
     applyProfileToForm();
   } else {
     authLoggedOut.classList.remove('hidden');
     authLoggedIn.classList.add('hidden');
+    if (profileEditForm) profileEditForm.classList.add('hidden');
   }
 }
 
@@ -135,7 +187,9 @@ async function fetchOrCreateProfile(user, fallbackName = '', fallbackRole = 'tal
     const profilePayload = {
       id: user.id,
       full_name: fallbackName || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Membre',
-      role: fallbackRole || user.user_metadata?.role || 'talent_local'
+      role: fallbackRole || user.user_metadata?.role || 'talent_local',
+      city: '',
+      specialty: ''
     };
     const { data: created } = await supabaseClient
       .from('profiles')
@@ -145,6 +199,38 @@ async function fetchOrCreateProfile(user, fallbackName = '', fallbackRole = 'tal
     currentProfile = created || profilePayload;
   }
   renderAuthUI();
+}
+
+if (profileEditForm) {
+  profileEditForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!supabaseClient || !currentUser) return;
+
+    const city = document.getElementById('prof-city').value.trim();
+    const specialty = document.getElementById('prof-specialty').value.trim();
+
+    if (profileSaveStatus) profileSaveStatus.textContent = 'Enregistrement...';
+
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .update({ city, specialty })
+      .eq('id', currentUser.id)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      if (profileSaveStatus) profileSaveStatus.textContent = 'Erreur : ' + error.message;
+      return;
+    }
+
+    currentProfile = data || { ...(currentProfile || {}), city, specialty };
+    renderAuthUI();
+    if (profileSaveStatus) profileSaveStatus.textContent = 'Profil enregistré.';
+    setTimeout(() => {
+      profileEditForm.classList.add('hidden');
+      if (profileSaveStatus) profileSaveStatus.textContent = '';
+    }, 1200);
+  });
 }
 
 async function initAuth() {
@@ -290,18 +376,20 @@ function renderListings() {
   listingsGrid.innerHTML = filtered.map(item => {
     const badgeClass = getRoleBadgeClass(item.role);
     const badgeLabel = getRoleLabel(item.role);
+    const safeName = escapeHtml(item.name);
+    const safeJsName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
     return `
       <article class="card">
         <div class="card-meta">
           <span class="badge ${badgeClass}">${badgeLabel}</span>
-          <span class="card-location">${item.city} · ${item.dates}</span>
+          <span class="card-location">${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
         </div>
-        <h3>${item.name} — ${item.specialty}</h3>
-        <p class="card-desc">${item.bio}</p>
+        <h3>${safeName} — ${escapeHtml(item.specialty)}</h3>
+        <p class="card-desc">${escapeHtml(item.bio)}</p>
         <div class="card-footer">
-          <span class="card-topic">Sujet : ${item.topic}</span>
-          <button class="btn-outline" onclick="openConnectModal('${item.name.replace(/'/g, "\\'")}')">
+          <span class="card-topic">Sujet : ${escapeHtml(item.topic)}</span>
+          <button class="btn-outline" onclick="openConnectModal('${safeJsName}')">
             Proposer un échange
           </button>
         </div>
@@ -326,7 +414,8 @@ publishForm.addEventListener('submit', async (e) => {
     city: document.getElementById('pub-city').value.trim(),
     dates: document.getElementById('pub-dates').value.trim(),
     topic: document.getElementById('pub-specialty').value.trim(),
-    bio: document.getElementById('pub-bio').value.trim()
+    bio: document.getElementById('pub-bio').value.trim(),
+    user_id: currentUser ? currentUser.id : null
   };
 
   if (supabaseClient) {
@@ -346,9 +435,80 @@ publishForm.addEventListener('submit', async (e) => {
   switchView('explore');
 });
 
-// --- 6. MES ÉCHANGES (INVITATIONS) ---
+// --- 6. MES ÉCHANGES (INVITATIONS + STATUTS) ---
 const exchangesList = document.getElementById('exchanges-list');
 const refreshExchangesBtn = document.getElementById('btn-refresh-exchanges');
+const filterExchangeStatus = document.getElementById('filter-exchange-status');
+
+function renderExchanges() {
+  if (!exchangesList) return;
+  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
+
+  const visibleExchanges = exchanges.filter(inv => {
+    const st = inv.status || 'en_attente';
+    return statusFilter === 'all' || st === statusFilter;
+  });
+
+  if (visibleExchanges.length === 0) {
+    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
+    return;
+  }
+
+  exchangesList.innerHTML = visibleExchanges.map(inv => {
+    const st = inv.status || 'en_attente';
+    return `
+      <article class="card">
+        <div class="card-meta">
+          <span class="badge badge-expert">${escapeHtml(getExchangeStatusLabel(st))}</span>
+          <span class="card-location">Pour : ${escapeHtml(inv.target_name || 'Profil')}</span>
+        </div>
+        <h3>De : ${escapeHtml(inv.sender_contact || 'Contact')}</h3>
+        <p class="card-desc">${escapeHtml(inv.message || '')}</p>
+        <div class="card-footer">
+          <select aria-label="Statut de l'échange" onchange="updateExchangeStatus(${inv.id}, this.value)">
+            <option value="en_attente" ${st === 'en_attente' ? 'selected' : ''}>En attente</option>
+            <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
+            <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
+          </select>
+          <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${escapeHtml((inv.target_name || '').replace(/'/g, "\\'"))}')">
+            Rédiger un Carnet
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+window.updateExchangeStatus = async function(id, nextStatus) {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient
+    .from('invitations')
+    .update({ status: nextStatus })
+    .eq('id', id);
+
+  if (error) {
+    alert('Impossible de mettre à jour le statut : ' + error.message);
+    return;
+  }
+
+  exchanges = exchanges.map(item => item.id === id ? { ...item, status: nextStatus } : item);
+  renderExchanges();
+};
+
+window.openCarnetFromExchange = function(partnerName) {
+  switchView('carnet');
+  if (carnetCreator) {
+    carnetCreator.classList.remove('hidden');
+  }
+  const compInput = document.getElementById('c-comp-name');
+  if (compInput && partnerName && !compInput.value.trim()) {
+    compInput.value = partnerName;
+  }
+  const specInput = document.getElementById('c-spec-name');
+  if (specInput && currentProfile?.full_name && !specInput.value.trim()) {
+    specInput.value = currentProfile.full_name;
+  }
+};
 
 async function loadExchanges() {
   if (!exchangesList) return;
@@ -363,29 +523,20 @@ async function loadExchanges() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${error.message}</p>`;
+    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
     return;
   }
 
-  if (!data || data.length === 0) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange enregistrée pour le moment.</p>`;
-    return;
-  }
-
-  exchangesList.innerHTML = data.map(inv => `
-    <article class="card">
-      <div class="card-meta">
-        <span class="badge badge-expert">Proposition d'échange</span>
-        <span class="card-location">Pour : ${inv.target_name || 'Profil'}</span>
-      </div>
-      <h3>De : ${inv.sender_contact || 'Contact'}</h3>
-      <p class="card-desc">${inv.message || ''}</p>
-    </article>
-  `).join('');
+  exchanges = data || [];
+  renderExchanges();
 }
 
 if (refreshExchangesBtn) {
   refreshExchangesBtn.addEventListener('click', loadExchanges);
+}
+
+if (filterExchangeStatus) {
+  filterExchangeStatus.addEventListener('change', renderExchanges);
 }
 
 // --- 7. GESTION DES CARNETS CROISÉS ---
@@ -416,8 +567,8 @@ function renderCarnetSheet(carnet) {
 
 function populateCarnetSelector() {
   carnetSelector.innerHTML = carnets.map(c => `
-    <option value="${c.ref_code}">
-      #${c.ref_code} · ${c.specialist_name} ⇄ ${c.company_name} (${c.city})
+    <option value="${escapeHtml(c.ref_code)}">
+      #${escapeHtml(c.ref_code)} · ${escapeHtml(c.specialist_name)} ⇄ ${escapeHtml(c.company_name)} (${escapeHtml(c.city)})
     </option>
   `).join('');
   carnetSelector.value = currentCarnet.ref_code;
@@ -536,7 +687,9 @@ window.confirmConnect = async function() {
       {
         target_name: selectedTargetName,
         sender_contact: contact,
-        message: msg
+        message: msg,
+        sender_user_id: currentUser ? currentUser.id : null,
+        status: 'en_attente'
       }
     ]);
 
@@ -548,6 +701,9 @@ window.confirmConnect = async function() {
 
   alert(`Votre invitation d'échange a bien été enregistrée pour ${selectedTargetName} !`);
   closeConnectModal();
+  if (document.getElementById('view-exchanges')?.classList.contains('active')) {
+    loadExchanges();
+  }
 };
 
 // --- 9. COPIE DU LIEN DIRECT DU CARNET CROISÉ ---
