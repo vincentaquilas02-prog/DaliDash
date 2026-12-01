@@ -43,6 +43,7 @@ let exchanges = [];
 let currentCarnet = demoCarnet;
 let editingCarnetRef = null;
 let linkedExchangeId = null;
+let activeExchangeId = null;
 let selectedTargetName = '';
 let currentUser = null;
 let currentProfile = null;
@@ -154,9 +155,11 @@ function renderAuthUI() {
     const city = currentProfile?.city || '';
     const specialty = currentProfile?.specialty || '';
 
-    userDisplayName.textContent = displayName;
-    userDisplayRole.textContent = getRoleLabel(role);
-    userDisplayRole.className = `badge ${getRoleBadgeClass(role)}`;
+    if (userDisplayName) userDisplayName.textContent = displayName;
+    if (userDisplayRole) {
+      userDisplayRole.textContent = getRoleLabel(role);
+      userDisplayRole.className = `badge ${getRoleBadgeClass(role)}`;
+    }
 
     if (userDisplayMeta) {
       const parts = [city, specialty].filter(Boolean);
@@ -269,11 +272,11 @@ if (authForm) {
 
     const email = document.getElementById('auth-email').value.trim();
     const password = document.getElementById('auth-password').value;
-    authStatus.textContent = 'Connexion en cours...';
+    if (authStatus) authStatus.textContent = 'Connexion en cours...';
 
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) {
-      authStatus.textContent = 'Erreur de connexion : ' + error.message;
+      if (authStatus) authStatus.textContent = 'Erreur de connexion : ' + error.message;
       return;
     }
 
@@ -281,7 +284,7 @@ if (authForm) {
     await fetchOrCreateProfile(currentUser);
     authForm.classList.add('hidden');
     authForm.reset();
-    authStatus.textContent = '';
+    if (authStatus) authStatus.textContent = '';
   });
 }
 
@@ -295,11 +298,11 @@ if (signupBtn) {
     const password = document.getElementById('auth-password').value;
 
     if (!email || !password) {
-      authStatus.textContent = 'Renseignez votre e-mail et un mot de passe (6 caractères minimum).';
+      if (authStatus) authStatus.textContent = 'Renseignez votre e-mail et un mot de passe (6 caractères minimum).';
       return;
     }
 
-    authStatus.textContent = 'Création du compte en cours...';
+    if (authStatus) authStatus.textContent = 'Création du compte en cours...';
     const { data, error } = await supabaseClient.auth.signUp({
       email,
       password,
@@ -307,7 +310,7 @@ if (signupBtn) {
     });
 
     if (error) {
-      authStatus.textContent = 'Erreur d’inscription : ' + error.message;
+      if (authStatus) authStatus.textContent = 'Erreur d’inscription : ' + error.message;
       return;
     }
 
@@ -316,9 +319,9 @@ if (signupBtn) {
       await fetchOrCreateProfile(currentUser, fullName, role);
       authForm.classList.add('hidden');
       authForm.reset();
-      authStatus.textContent = '';
+      if (authStatus) authStatus.textContent = '';
     } else {
-      authStatus.textContent = 'Compte créé ! Vérifiez votre boîte mail si la confirmation par e-mail est activée, puis connectez-vous.';
+      if (authStatus) authStatus.textContent = 'Compte créé ! Vérifiez votre boîte mail si la confirmation par e-mail est activée, puis connectez-vous.';
     }
   });
 }
@@ -360,8 +363,9 @@ const filterRole = document.getElementById('filter-role');
 const filterCity = document.getElementById('filter-city');
 
 function renderListings() {
-  const roleValue = filterRole.value;
-  const cityValue = filterCity.value.trim().toLowerCase();
+  if (!listingsGrid) return;
+  const roleValue = filterRole ? filterRole.value : 'all';
+  const cityValue = filterCity ? filterCity.value.trim().toLowerCase() : '';
 
   const filtered = listings.filter(item => {
     const matchRole = roleValue === 'all' || item.role === roleValue;
@@ -402,42 +406,44 @@ function renderListings() {
   }).join('');
 }
 
-filterRole.addEventListener('change', renderListings);
-filterCity.addEventListener('input', renderListings);
+if (filterRole) filterRole.addEventListener('change', renderListings);
+if (filterCity) filterCity.addEventListener('input', renderListings);
 
 // --- 5. PUBLICATION D'UN CRÉNEAU ---
 const publishForm = document.getElementById('publish-form');
 
-publishForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+if (publishForm) {
+  publishForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
 
-  const newEntry = {
-    role: document.getElementById('pub-role').value,
-    name: document.getElementById('pub-name').value.trim(),
-    specialty: document.getElementById('pub-specialty').value.trim(),
-    city: document.getElementById('pub-city').value.trim(),
-    dates: document.getElementById('pub-dates').value.trim(),
-    topic: document.getElementById('pub-specialty').value.trim(),
-    bio: document.getElementById('pub-bio').value.trim(),
-    user_id: currentUser ? currentUser.id : null
-  };
+    const newEntry = {
+      role: document.getElementById('pub-role').value,
+      name: document.getElementById('pub-name').value.trim(),
+      specialty: document.getElementById('pub-specialty').value.trim(),
+      city: document.getElementById('pub-city').value.trim(),
+      dates: document.getElementById('pub-dates').value.trim(),
+      topic: document.getElementById('pub-specialty').value.trim(),
+      bio: document.getElementById('pub-bio').value.trim(),
+      user_id: currentUser ? currentUser.id : null
+    };
 
-  if (supabaseClient) {
-    const { error } = await supabaseClient.from('listings').insert([newEntry]);
-    if (error) {
-      alert("Erreur lors de l'enregistrement : " + error.message);
-      return;
+    if (supabaseClient) {
+      const { error } = await supabaseClient.from('listings').insert([newEntry]);
+      if (error) {
+        alert("Erreur lors de l'enregistrement : " + error.message);
+        return;
+      }
+      await loadListings();
+    } else {
+      listings.unshift({ id: Date.now(), ...newEntry });
+      renderListings();
     }
-    await loadListings();
-  } else {
-    listings.unshift({ id: Date.now(), ...newEntry });
-    renderListings();
-  }
 
-  publishForm.reset();
-  applyProfileToForm();
-  switchView('explore');
-});
+    publishForm.reset();
+    applyProfileToForm();
+    switchView('explore');
+  });
+}
 
 // --- 6. MES ÉCHANGES (INVITATIONS + STATUTS + MESSAGERIE DE PRÉPARATION) ---
 const exchangesList = document.getElementById('exchanges-list');
@@ -449,53 +455,6 @@ const threadSubtitle = document.getElementById('thread-subtitle');
 const threadMessagesEl = document.getElementById('thread-messages');
 const threadMessageForm = document.getElementById('thread-message-form');
 const closeThreadBtn = document.getElementById('btn-close-thread');
-<!-- VUE 2B : MES ÉCHANGES (INVITATIONS ENREGISTRÉES) -->
-    <section id="view-exchanges" class="view no-print">
-      <div class="section-head">
-        <h2>Mes Échanges & Propositions</h2>
-        <div class="filter-bar">
-          <select id="filter-exchange-status">
-            <option value="all">Tous les statuts</option>
-            <option value="en_attente">En attente</option>
-            <option value="convenu">Échange convenu</option>
-            <option value="effectue">Rencontre effectuée</option>
-          </select>
-          <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
-        </div>
-      </div>
-
-      <div id="exchanges-list" class="cards-grid">
-        <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
-      </div>
-
-      <!-- Fil de messagerie pour préparer le rendez-vous -->
-      <div id="exchange-thread-panel" class="form-card hidden" style="margin-top: 28px; max-width: 100%;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
-          <div>
-            <h3 id="thread-title">Préparer le rendez-vous</h3>
-            <p id="thread-subtitle" class="form-intro" style="margin: 4px 0 0 0;"></p>
-          </div>
-          <button type="button" class="btn-outline" id="btn-close-thread">Fermer la discussion</button>
-        </div>
-
-        <div id="thread-messages" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; padding: 12px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
-          <p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>
-        </div>
-
-        <form id="thread-message-form">
-          <div class="form-group">
-            <label for="thread-sender">Votre nom ou signature</label>
-            <input type="text" id="thread-sender" placeholder="Ex. Vincent O. ou Maison Nyambe" required />
-          </div>
-          <div class="form-group">
-            <label for="thread-body">Message pour caler le cadre, le lieu ou l'heure</label>
-            <textarea id="thread-body" rows="3" placeholder="Ex. On se retrouve jeudi à 10h à Bastos ou à l'atelier pour faire le point sur les flux ?" required></textarea>
-          </div>
-          <button type="submit" class="btn-primary">Envoyer le message</button>
-        </form>
-      </div>
-    </section>
-let activeExchangeId = null;
 
 function renderExchanges() {
   if (!exchangesList) return;
@@ -574,7 +533,9 @@ async function loadThreadMessages(invitationId) {
   }
 
   const repliesHtml = (data || []).map(msg => {
-    const dateLabel = msg.created_at ? new Date(msg.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
+    const dateLabel = msg.created_at
+      ? new Date(msg.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
+      : '';
     return `
       <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
         <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
@@ -594,8 +555,8 @@ window.openExchangeThread = async function(invitationId) {
   const inv = exchanges.find(item => item.id === invitationId);
   if (!threadPanel || !inv) return;
 
-  threadTitle.textContent = `Préparer l'échange avec ${inv.target_name || 'ce profil'}`;
-  threadSubtitle.textContent = `Initier par ${inv.sender_contact || 'un membre'} — Calez ici le lieu, l'horaire et les sujets du rendez-vous.`;
+  if (threadTitle) threadTitle.textContent = `Préparer l'échange avec ${inv.target_name || 'ce profil'}`;
+  if (threadSubtitle) threadSubtitle.textContent = `Initié par ${inv.sender_contact || 'un membre'} — Calez ici le lieu, l'horaire et les sujets du rendez-vous.`;
 
   const senderInput = document.getElementById('thread-sender');
   if (senderInput && currentProfile?.full_name) {
@@ -667,10 +628,12 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
   editingCarnetRef = null;
   linkedExchangeId = exchangeId;
   switchView('carnet');
-  if (carnetCreator) {
+  if (carnetCreator && carnetForm) {
     carnetForm.reset();
-    document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
+    const formTitle = document.getElementById('carnet-form-title');
+    const submitBtn = document.getElementById('btn-submit-carnet');
+    if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
+    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
     carnetCreator.classList.remove('hidden');
   }
   const compInput = document.getElementById('c-comp-name');
@@ -685,119 +648,10 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
   if (cityInput && currentProfile?.city) {
     cityInput.value = currentProfile.city;
   }
-  document.getElementById('c-spec-validated').checked = true;
-  document.getElementById('c-comp-validated').checked = false;
-};
-
-async function loadExchanges() {
-  if (!exchangesList) return;
-  if (!supabaseClient) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
-    return;
-  }
-
-  const { data, error } = await supabaseClient
-    .from('invitations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
-    return;
-  }
-
-  exchanges = data || [];
-  renderExchanges();
-}
-
-if (refreshExchangesBtn) {
-  refreshExchangesBtn.addEventListener('click', loadExchanges);
-}
-
-if (filterExchangeStatus) {
-  filterExchangeStatus.addEventListener('change', renderExchanges);
-}
-
-function renderExchanges() {
-  if (!exchangesList) return;
-  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
-
-  const visibleExchanges = exchanges.filter(inv => {
-    const st = inv.status || 'en_attente';
-    return statusFilter === 'all' || st === statusFilter;
-  });
-
-  if (visibleExchanges.length === 0) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
-    return;
-  }
-
-  exchangesList.innerHTML = visibleExchanges.map(inv => {
-    const st = inv.status || 'en_attente';
-    const safeJsTarget = String(inv.target_name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    return `
-      <article class="card">
-        <div class="card-meta">
-          <span class="badge badge-expert">${escapeHtml(getExchangeStatusLabel(st))}</span>
-          <span class="card-location">Pour : ${escapeHtml(inv.target_name || 'Profil')}</span>
-        </div>
-        <h3>De : ${escapeHtml(inv.sender_contact || 'Contact')}</h3>
-        <p class="card-desc">${escapeHtml(inv.message || '')}</p>
-        <div class="card-footer">
-          <select aria-label="Statut de l'échange" onchange="updateExchangeStatus(${inv.id}, this.value)">
-            <option value="en_attente" ${st === 'en_attente' ? 'selected' : ''}>En attente</option>
-            <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
-            <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
-          </select>
-          <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
-            Rédiger un Carnet
-          </button>
-        </div>
-      </article>
-    `;
-  }).join('');
-}
-
-window.updateExchangeStatus = async function(id, nextStatus) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient
-    .from('invitations')
-    .update({ status: nextStatus })
-    .eq('id', id);
-
-  if (error) {
-    alert('Impossible de mettre à jour le statut : ' + error.message);
-    return;
-  }
-
-  exchanges = exchanges.map(item => item.id === id ? { ...item, status: nextStatus } : item);
-  renderExchanges();
-};
-
-window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
-  editingCarnetRef = null;
-  linkedExchangeId = exchangeId;
-  switchView('carnet');
-  if (carnetCreator) {
-    carnetForm.reset();
-    document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
-    carnetCreator.classList.remove('hidden');
-  }
-  const compInput = document.getElementById('c-comp-name');
-  if (compInput && partnerName) {
-    compInput.value = partnerName;
-  }
-  const specInput = document.getElementById('c-spec-name');
-  if (specInput && currentProfile?.full_name) {
-    specInput.value = currentProfile.full_name;
-  }
-  const cityInput = document.getElementById('c-city');
-  if (cityInput && currentProfile?.city) {
-    cityInput.value = currentProfile.city;
-  }
-  document.getElementById('c-spec-validated').checked = true;
-  document.getElementById('c-comp-validated').checked = false;
+  const specVal = document.getElementById('c-spec-validated');
+  const compVal = document.getElementById('c-comp-validated');
+  if (specVal) specVal.checked = true;
+  if (compVal) compVal.checked = false;
 };
 
 async function loadExchanges() {
@@ -843,6 +697,7 @@ const counterpartForm = document.getElementById('counterpart-form');
 const cpSaveStatus = document.getElementById('cp-save-status');
 
 function renderCarnetSheet(carnet) {
+  if (!carnet) return;
   currentCarnet = carnet;
   document.getElementById('doc-ref').textContent = `#${carnet.ref_code}`;
   document.getElementById('doc-meta').textContent = `${carnet.city} · ${carnet.period}`;
@@ -858,16 +713,22 @@ function renderCarnetSheet(carnet) {
   document.getElementById('doc-m1-author').textContent = `Regard de ${carnet.specialist_name}`;
   document.getElementById('doc-m1-target').textContent = `sur ${carnet.company_name}`;
   document.getElementById('doc-m1-quote').textContent = `« ${carnet.specialist_review} »`;
-  document.getElementById('doc-m1-sign').textContent = specValid
-    ? 'Témoignage signé · Échange réel confirmé'
-    : 'En attente de validation du spécialiste / talent';
+  const m1Sign = document.getElementById('doc-m1-sign');
+  if (m1Sign) {
+    m1Sign.textContent = specValid
+      ? 'Témoignage signé · Échange réel confirmé'
+      : 'En attente de validation du spécialiste / talent';
+  }
 
   document.getElementById('doc-m2-author').textContent = `Regard de ${carnet.company_name}`;
   document.getElementById('doc-m2-target').textContent = `sur ${carnet.specialist_name}`;
   document.getElementById('doc-m2-quote').textContent = `« ${carnet.company_review} »`;
-  document.getElementById('doc-m2-sign').textContent = compValid
-    ? 'Témoignage signé · Échange réel confirmé'
-    : 'En attente de validation de l’entreprise / projet';
+  const m2Sign = document.getElementById('doc-m2-sign');
+  if (m2Sign) {
+    m2Sign.textContent = compValid
+      ? 'Témoignage signé · Échange réel confirmé'
+      : 'En attente de validation de l’entreprise / projet';
+  }
 
   if (reciprocityStatusEl) {
     if (specValid && compValid) {
@@ -881,6 +742,7 @@ function renderCarnetSheet(carnet) {
 }
 
 function populateCarnetSelector() {
+  if (!carnetSelector) return;
   const query = (carnetSearch ? carnetSearch.value : '').trim().toLowerCase();
   const filtered = carnets.filter(c => {
     if (!query) return true;
@@ -940,33 +802,43 @@ async function loadCarnets() {
   renderCarnetSheet(currentCarnet);
 }
 
-carnetSelector.addEventListener('change', () => {
-  const chosen = carnets.find(c => c.ref_code === carnetSelector.value);
-  if (chosen) {
-    renderCarnetSheet(chosen);
-  }
-});
+if (carnetSelector) {
+  carnetSelector.addEventListener('change', () => {
+    const chosen = carnets.find(c => c.ref_code === carnetSelector.value);
+    if (chosen) {
+      renderCarnetSheet(chosen);
+    }
+  });
+}
 
 if (carnetSearch) {
   carnetSearch.addEventListener('input', populateCarnetSelector);
 }
 
-toggleCarnetFormBtn.addEventListener('click', () => {
-  editingCarnetRef = null;
-  linkedExchangeId = null;
-  carnetForm.reset();
-  document.getElementById('c-spec-validated').checked = true;
-  document.getElementById('c-comp-validated').checked = true;
-  document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-  document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
-  carnetCreator.classList.toggle('hidden');
-});
+if (toggleCarnetFormBtn && carnetCreator && carnetForm) {
+  toggleCarnetFormBtn.addEventListener('click', () => {
+    editingCarnetRef = null;
+    linkedExchangeId = null;
+    carnetForm.reset();
+    const specVal = document.getElementById('c-spec-validated');
+    const compVal = document.getElementById('c-comp-validated');
+    if (specVal) specVal.checked = true;
+    if (compVal) compVal.checked = true;
+    const formTitle = document.getElementById('carnet-form-title');
+    const submitBtn = document.getElementById('btn-submit-carnet');
+    if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
+    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
+    carnetCreator.classList.toggle('hidden');
+  });
+}
 
-if (editCarnetBtn) {
+if (editCarnetBtn && carnetCreator) {
   editCarnetBtn.addEventListener('click', () => {
     editingCarnetRef = currentCarnet.ref_code;
-    document.getElementById('carnet-form-title').textContent = `Modifier le Carnet #${currentCarnet.ref_code}`;
-    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer les modifications';
+    const formTitle = document.getElementById('carnet-form-title');
+    const submitBtn = document.getElementById('btn-submit-carnet');
+    if (formTitle) formTitle.textContent = `Modifier le Carnet #${currentCarnet.ref_code}`;
+    if (submitBtn) submitBtn.textContent = 'Enregistrer les modifications';
     document.getElementById('c-city').value = currentCarnet.city || '';
     document.getElementById('c-period').value = currentCarnet.period || '';
     document.getElementById('c-spec-name').value = currentCarnet.specialist_name || '';
@@ -976,93 +848,101 @@ if (editCarnetBtn) {
     document.getElementById('c-context').value = currentCarnet.context_summary || '';
     document.getElementById('c-spec-review').value = currentCarnet.specialist_review || '';
     document.getElementById('c-comp-review').value = currentCarnet.company_review || '';
-    document.getElementById('c-spec-validated').checked = currentCarnet.specialist_validated !== false;
-    document.getElementById('c-comp-validated').checked = currentCarnet.company_validated !== false;
+    const specVal = document.getElementById('c-spec-validated');
+    const compVal = document.getElementById('c-comp-validated');
+    if (specVal) specVal.checked = currentCarnet.specialist_validated !== false;
+    if (compVal) compVal.checked = currentCarnet.company_validated !== false;
     carnetCreator.classList.remove('hidden');
   });
 }
 
-cancelCarnetBtn.addEventListener('click', () => {
-  editingCarnetRef = null;
-  linkedExchangeId = null;
-  carnetCreator.classList.add('hidden');
-});
+if (cancelCarnetBtn && carnetCreator) {
+  cancelCarnetBtn.addEventListener('click', () => {
+    editingCarnetRef = null;
+    linkedExchangeId = null;
+    carnetCreator.classList.add('hidden');
+  });
+}
 
-carnetForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+if (carnetForm) {
+  carnetForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
 
-  const payload = {
-    city: document.getElementById('c-city').value.trim(),
-    period: document.getElementById('c-period').value.trim(),
-    specialist_name: document.getElementById('c-spec-name').value.trim(),
-    specialist_role: document.getElementById('c-spec-role').value.trim(),
-    company_name: document.getElementById('c-comp-name').value.trim(),
-    company_activity: document.getElementById('c-comp-act').value.trim(),
-    context_summary: document.getElementById('c-context').value.trim(),
-    specialist_review: document.getElementById('c-spec-review').value.trim(),
-    company_review: document.getElementById('c-comp-review').value.trim(),
-    specialist_validated: document.getElementById('c-spec-validated').checked,
-    company_validated: document.getElementById('c-comp-validated').checked
-  };
+    const specVal = document.getElementById('c-spec-validated');
+    const compVal = document.getElementById('c-comp-validated');
 
-  if (editingCarnetRef) {
-    const targetRef = editingCarnetRef;
-    if (supabaseClient && targetRef !== demoCarnet.ref_code) {
-      const { error } = await supabaseClient
-        .from('carnets')
-        .update({ ...payload, updated_at: new Date().toISOString() })
-        .eq('ref_code', targetRef);
+    const payload = {
+      city: document.getElementById('c-city').value.trim(),
+      period: document.getElementById('c-period').value.trim(),
+      specialist_name: document.getElementById('c-spec-name').value.trim(),
+      specialist_role: document.getElementById('c-spec-role').value.trim(),
+      company_name: document.getElementById('c-comp-name').value.trim(),
+      company_activity: document.getElementById('c-comp-act').value.trim(),
+      context_summary: document.getElementById('c-context').value.trim(),
+      specialist_review: document.getElementById('c-spec-review').value.trim(),
+      company_review: document.getElementById('c-comp-review').value.trim(),
+      specialist_validated: specVal ? specVal.checked : true,
+      company_validated: compVal ? compVal.checked : true
+    };
 
+    if (editingCarnetRef) {
+      const targetRef = editingCarnetRef;
+      if (supabaseClient && targetRef !== demoCarnet.ref_code) {
+        const { error } = await supabaseClient
+          .from('carnets')
+          .update({ ...payload, updated_at: new Date().toISOString() })
+          .eq('ref_code', targetRef);
+
+        if (error) {
+          alert("Erreur lors de la mise à jour du Carnet : " + error.message);
+          return;
+        }
+      }
+
+      carnets = carnets.map(c => c.ref_code === targetRef ? { ...c, ...payload } : c);
+      currentCarnet = carnets.find(c => c.ref_code === targetRef) || currentCarnet;
+      editingCarnetRef = null;
+      populateCarnetSelector();
+      renderCarnetSheet(currentCarnet);
+      carnetForm.reset();
+      if (carnetCreator) carnetCreator.classList.add('hidden');
+      return;
+    }
+
+    const randomCode =
+      'DD-' +
+      new Date().getFullYear() +
+      '-' +
+      String(Math.floor(100 + Math.random() * 900)) +
+      '-' +
+      Math.random().toString(36).slice(2, 5).toUpperCase();
+
+    const newCarnet = {
+      ref_code: randomCode,
+      ...payload,
+      user_id: currentUser ? currentUser.id : null,
+      exchange_id: linkedExchangeId
+    };
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient.from('carnets').insert([newCarnet]);
       if (error) {
-        alert("Erreur lors de la mise à jour du Carnet : " + error.message);
+        alert("Erreur lors de l'enregistrement du Carnet : " + error.message);
         return;
       }
     }
 
-    carnets = carnets.map(c => c.ref_code === targetRef ? { ...c, ...payload } : c);
-    currentCarnet = carnets.find(c => c.ref_code === targetRef) || currentCarnet;
-    editingCarnetRef = null;
+    carnets.unshift(newCarnet);
+    currentCarnet = newCarnet;
+    linkedExchangeId = null;
     populateCarnetSelector();
-    renderCarnetSheet(currentCarnet);
+    renderCarnetSheet(newCarnet);
+
     carnetForm.reset();
-    carnetCreator.classList.add('hidden');
-    return;
-  }
+    if (carnetCreator) carnetCreator.classList.add('hidden');
+  });
+}
 
-  const randomCode =
-    'DD-' +
-    new Date().getFullYear() +
-    '-' +
-    String(Math.floor(100 + Math.random() * 900)) +
-    '-' +
-    Math.random().toString(36).slice(2, 5).toUpperCase();
-
-  const newCarnet = {
-    ref_code: randomCode,
-    ...payload,
-    user_id: currentUser ? currentUser.id : null,
-    exchange_id: linkedExchangeId
-  };
-
-  if (supabaseClient) {
-    const { error } = await supabaseClient.from('carnets').insert([newCarnet]);
-    if (error) {
-      alert("Erreur lors de l'enregistrement du Carnet : " + error.message);
-      return;
-    }
-  }
-
-  carnets.unshift(newCarnet);
-  currentCarnet = newCarnet;
-  linkedExchangeId = null;
-  populateCarnetSelector();
-  renderCarnetSheet(newCarnet);
-
-  carnetForm.reset();
-  carnetCreator.classList.add('hidden');
-});
-
-// Réponse / validation croisée en deux temps
 if (toggleCounterpartBtn && counterpartForm) {
   toggleCounterpartBtn.addEventListener('click', () => {
     counterpartForm.classList.toggle('hidden');
@@ -1131,19 +1011,19 @@ const modalMessage = document.getElementById('modal-message');
 
 window.openConnectModal = function(targetName) {
   selectedTargetName = targetName;
-  modalTargetText.textContent = `Vous proposez un temps d'échange physique avec ${targetName}.`;
-  modalContact.value = currentProfile?.full_name ? `${currentProfile.full_name} · ` : '';
-  modalMessage.value = '';
-  connectModal.classList.remove('hidden');
+  if (modalTargetText) modalTargetText.textContent = `Vous proposez un temps d'échange physique avec ${targetName}.`;
+  if (modalContact) modalContact.value = currentProfile?.full_name ? `${currentProfile.full_name} · ` : '';
+  if (modalMessage) modalMessage.value = '';
+  if (connectModal) connectModal.classList.remove('hidden');
 };
 
 window.closeConnectModal = function() {
-  connectModal.classList.add('hidden');
+  if (connectModal) connectModal.classList.add('hidden');
 };
 
 window.confirmConnect = async function() {
-  const contact = modalContact.value.trim();
-  const msg = modalMessage.value.trim();
+  const contact = modalContact ? modalContact.value.trim() : '';
+  const msg = modalMessage ? modalMessage.value.trim() : '';
 
   if (!contact || !msg) {
     alert('Renseignez votre nom/contact ainsi que quelques mots pour présenter votre rencontre.');
@@ -1168,7 +1048,7 @@ window.confirmConnect = async function() {
   }
 
   alert(`Votre invitation d'échange a bien été enregistrée pour ${selectedTargetName} !`);
-  closeConnectModal();
+  window.closeConnectModal();
   if (document.getElementById('view-exchanges')?.classList.contains('active')) {
     loadExchanges();
   }
