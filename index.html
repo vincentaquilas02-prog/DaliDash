@@ -77,12 +77,35 @@
         </form>
       </div>
 
-      <div id="auth-logged-in" class="hidden" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
-        <div>
-          <span>Connecté en tant que <strong id="user-display-name">Membre</strong></span>
-          <span id="user-display-role" class="badge badge-expert" style="margin-left: 8px;"></span>
+      <div id="auth-logged-in" class="hidden">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <span>Connecté en tant que <strong id="user-display-name">Membre</strong></span>
+            <span id="user-display-role" class="badge badge-expert" style="margin-left: 8px;"></span>
+            <span id="user-display-meta" class="card-location" style="margin-left: 8px;"></span>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-outline" id="btn-toggle-profile-edit">Modifier mon profil</button>
+            <button type="button" class="btn-outline" id="btn-logout">Se déconnecter</button>
+          </div>
         </div>
-        <button type="button" class="btn-outline" id="btn-logout">Se déconnecter</button>
+
+        <form id="profile-edit-form" class="hidden" style="margin-top: 16px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="prof-city">Votre ville principale</label>
+              <input type="text" id="prof-city" placeholder="Ex. Douala ou Yaoundé" />
+            </div>
+            <div class="form-group">
+              <label for="prof-specialty">Votre domaine / spécialité</label>
+              <input type="text" id="prof-specialty" placeholder="Ex. Logistique, Agroalimentaire, Design..." />
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="submit" class="btn-primary">Enregistrer mon profil</button>
+            <span id="profile-save-status" class="card-location"></span>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -196,7 +219,15 @@
     <section id="view-exchanges" class="view no-print">
       <div class="section-head">
         <h2>Mes Échanges & Propositions</h2>
-        <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+        <div class="filter-bar">
+          <select id="filter-exchange-status">
+            <option value="all">Tous les statuts</option>
+            <option value="en_attente">En attente</option>
+            <option value="convenu">Échange convenu</option>
+            <option value="effectue">Rencontre effectuée</option>
+          </select>
+          <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+        </div>
       </div>
       <div id="exchanges-list" class="cards-grid">
         <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
@@ -211,18 +242,20 @@
           <p>Trace authentique et réciproque d’une rencontre physique. Chaque fiche possède un lien unique partageable.</p>
         </div>
         <div class="carnet-actions">
+          <input type="text" id="carnet-search" placeholder="Rechercher (ville, nom, réf.)..." aria-label="Rechercher un carnet" />
           <select id="carnet-selector" aria-label="Choisir un carnet enregistré">
             <option value="demo">Exemple : Hélène M. ⇄ Maison Nyambe</option>
           </select>
           <button class="btn-outline" id="btn-toggle-carnet-form">+ Rédiger un Carnet</button>
+          <button class="btn-outline" id="btn-edit-carnet">Modifier</button>
           <button class="btn-outline" id="btn-copy-link">Copier le lien</button>
           <button class="btn-primary" onclick="window.print()">Exporter / Imprimer (A4)</button>
         </div>
       </div>
 
-      <!-- Formulaire de création d'un Carnet Croisé (masqué par défaut) -->
+      <!-- Formulaire de création / modification d'un Carnet Croisé -->
       <div id="carnet-creator" class="form-card hidden no-print" style="margin-bottom: 28px; max-width: 100%;">
-        <h3>Consigner une rencontre réelle (Carnet Croisé)</h3>
+        <h3 id="carnet-form-title">Consigner une rencontre réelle (Carnet Croisé)</h3>
         <p class="form-intro">Renseignez le cadre de la rencontre et les deux regards réciproques des participants.</p>
 
         <form id="carnet-form">
@@ -233,7 +266,7 @@
             </div>
             <div class="form-group">
               <label for="c-period">Période / Mois</label>
-              <input type="text" id="c-period" placeholder="Ex. Novembre 2026" required />
+              <input type="text" id="c-period" placeholder="Ex. Décembre 2026" required />
             </div>
           </div>
 
@@ -275,9 +308,49 @@
             </div>
           </div>
 
+          <div class="form-row" style="margin-bottom: 16px;">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+              <input type="checkbox" id="c-spec-validated" checked />
+              <span>Regard spécialiste / talent validé</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+              <input type="checkbox" id="c-comp-validated" checked />
+              <span>Regard entreprise / projet validé</span>
+            </label>
+          </div>
+
           <div style="display: flex; gap: 10px;">
-            <button type="submit" class="btn-primary">Enregistrer et générer le Carnet Croisé</button>
+            <button type="submit" class="btn-primary" id="btn-submit-carnet">Enregistrer et générer le Carnet Croisé</button>
             <button type="button" class="btn-outline" id="btn-cancel-carnet">Annuler</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Bloc de réponse croisée (validation réciproque en deux temps) -->
+      <div id="carnet-counterpart-box" class="form-card no-print" style="margin-bottom: 24px; max-width: 100%;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <strong>Validation & Réponse Croisée</strong>
+            <p id="carnet-reciprocity-status" class="form-intro" style="margin: 4px 0 0 0;"></p>
+          </div>
+          <button type="button" class="btn-outline" id="btn-toggle-counterpart">Compléter / Valider mon regard</button>
+        </div>
+
+        <form id="counterpart-form" class="hidden" style="margin-top: 16px;">
+          <div class="form-group">
+            <label for="cp-side">Quel regard souhaitez-vous renseigner ou valider ?</label>
+            <select id="cp-side">
+              <option value="company">Regard de l'entreprise / projet accueillant</option>
+              <option value="specialist">Regard du spécialiste / talent</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cp-quote">Votre témoignage / retour sur l'échange</label>
+            <textarea id="cp-quote" rows="3" placeholder="Rédigez votre retour concret sur la rencontre..." required></textarea>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="submit" class="btn-primary">Valider ce regard dans le Carnet</button>
+            <span id="cp-save-status" class="card-location"></span>
           </div>
         </form>
       </div>
@@ -323,7 +396,7 @@
             <blockquote id="doc-m1-quote">
               « Une équipe d'une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète. »
             </blockquote>
-            <div class="mirror-sign">Témoignage signé · Échange réel confirmé</div>
+            <div class="mirror-sign" id="doc-m1-sign">Témoignage signé · Échange réel confirmé</div>
           </div>
 
           <div class="mirror-box">
@@ -334,7 +407,7 @@
             <blockquote id="doc-m2-quote">
               « Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange. »
             </blockquote>
-            <div class="mirror-sign">Témoignage signé · Échange réel confirmé</div>
+            <div class="mirror-sign" id="doc-m2-sign">Témoignage signé · Échange réel confirmé</div>
           </div>
         </div>
 
@@ -346,25 +419,25 @@
 
   </main>
 
- <!-- MODALE DE PRISE DE CONTACT -->
- <div id="connect-modal" class="modal hidden">
-  <div class="modal-box">
-    <h3>Proposer un échange physique</h3>
-    <p id="modal-target-text"></p>
-    <div class="form-group">
-      <label for="modal-contact">Votre nom & moyen de contact (WhatsApp / Email)</label>
-      <input type="text" id="modal-contact" placeholder="Ex. Vincent O. · +237 6XX XX XX XX" />
-    </div>
-    <div class="form-group">
-      <label for="modal-message">Votre message d'introduction</label>
-      <textarea id="modal-message" rows="3" placeholder="Ex. Bonjour, je suis disponible jeudi matin autour d'un café pour échanger sur ce sujet..."></textarea>
-    </div>
-    <div class="modal-actions">
-      <button class="btn-outline" onclick="closeConnectModal()">Annuler</button>
-      <button class="btn-primary" id="btn-send-invite" onclick="confirmConnect()">Envoyer l'invitation</button>
+  <!-- MODALE DE PRISE DE CONTACT -->
+  <div id="connect-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>Proposer un échange physique</h3>
+      <p id="modal-target-text"></p>
+      <div class="form-group">
+        <label for="modal-contact">Votre nom & moyen de contact (WhatsApp / Email)</label>
+        <input type="text" id="modal-contact" placeholder="Ex. Vincent O. · +237 6XX XX XX XX" />
+      </div>
+      <div class="form-group">
+        <label for="modal-message">Votre message d'introduction</label>
+        <textarea id="modal-message" rows="3" placeholder="Ex. Bonjour, je suis disponible jeudi matin autour d'un café pour échanger sur ce sujet..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeConnectModal()">Annuler</button>
+        <button class="btn-primary" id="btn-send-invite" onclick="confirmConnect()">Envoyer l'invitation</button>
+      </div>
     </div>
   </div>
-</div>
 
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

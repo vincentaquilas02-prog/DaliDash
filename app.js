@@ -32,13 +32,17 @@ const demoCarnet = {
   company_activity: 'Artisanat & Mobilier contemporain · Douala',
   context_summary: 'Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.',
   specialist_review: "Une équipe d'une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète.",
-  company_review: "Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange."
+  company_review: "Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange.",
+  specialist_validated: true,
+  company_validated: true
 };
 
 let listings = [];
 let carnets = [demoCarnet];
 let exchanges = [];
 let currentCarnet = demoCarnet;
+let editingCarnetRef = null;
+let linkedExchangeId = null;
 let selectedTargetName = '';
 let currentUser = null;
 let currentProfile = null;
@@ -456,6 +460,7 @@ function renderExchanges() {
 
   exchangesList.innerHTML = visibleExchanges.map(inv => {
     const st = inv.status || 'en_attente';
+    const safeJsTarget = String(inv.target_name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `
       <article class="card">
         <div class="card-meta">
@@ -470,7 +475,7 @@ function renderExchanges() {
             <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
             <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
           </select>
-          <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${escapeHtml((inv.target_name || '').replace(/'/g, "\\'"))}')">
+          <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
             Rédiger un Carnet
           </button>
         </div>
@@ -495,19 +500,30 @@ window.updateExchangeStatus = async function(id, nextStatus) {
   renderExchanges();
 };
 
-window.openCarnetFromExchange = function(partnerName) {
+window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
+  editingCarnetRef = null;
+  linkedExchangeId = exchangeId;
   switchView('carnet');
   if (carnetCreator) {
+    carnetForm.reset();
+    document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
+    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
     carnetCreator.classList.remove('hidden');
   }
   const compInput = document.getElementById('c-comp-name');
-  if (compInput && partnerName && !compInput.value.trim()) {
+  if (compInput && partnerName) {
     compInput.value = partnerName;
   }
   const specInput = document.getElementById('c-spec-name');
-  if (specInput && currentProfile?.full_name && !specInput.value.trim()) {
+  if (specInput && currentProfile?.full_name) {
     specInput.value = currentProfile.full_name;
   }
+  const cityInput = document.getElementById('c-city');
+  if (cityInput && currentProfile?.city) {
+    cityInput.value = currentProfile.city;
+  }
+  document.getElementById('c-spec-validated').checked = true;
+  document.getElementById('c-comp-validated').checked = false;
 };
 
 async function loadExchanges() {
@@ -539,12 +555,18 @@ if (filterExchangeStatus) {
   filterExchangeStatus.addEventListener('change', renderExchanges);
 }
 
-// --- 7. GESTION DES CARNETS CROISÉS ---
+// --- 7. GESTION COMPLÈTE DES CARNETS CROISÉS ---
 const carnetSelector = document.getElementById('carnet-selector');
+const carnetSearch = document.getElementById('carnet-search');
 const carnetCreator = document.getElementById('carnet-creator');
 const toggleCarnetFormBtn = document.getElementById('btn-toggle-carnet-form');
+const editCarnetBtn = document.getElementById('btn-edit-carnet');
 const cancelCarnetBtn = document.getElementById('btn-cancel-carnet');
 const carnetForm = document.getElementById('carnet-form');
+const reciprocityStatusEl = document.getElementById('carnet-reciprocity-status');
+const toggleCounterpartBtn = document.getElementById('btn-toggle-counterpart');
+const counterpartForm = document.getElementById('counterpart-form');
+const cpSaveStatus = document.getElementById('cp-save-status');
 
 function renderCarnetSheet(carnet) {
   currentCarnet = carnet;
@@ -556,22 +578,61 @@ function renderCarnetSheet(carnet) {
   document.getElementById('doc-comp-act').textContent = carnet.company_activity;
   document.getElementById('doc-context').textContent = carnet.context_summary;
 
+  const specValid = carnet.specialist_validated !== false;
+  const compValid = carnet.company_validated !== false;
+
   document.getElementById('doc-m1-author').textContent = `Regard de ${carnet.specialist_name}`;
   document.getElementById('doc-m1-target').textContent = `sur ${carnet.company_name}`;
   document.getElementById('doc-m1-quote').textContent = `« ${carnet.specialist_review} »`;
+  document.getElementById('doc-m1-sign').textContent = specValid
+    ? 'Témoignage signé · Échange réel confirmé'
+    : 'En attente de validation du spécialiste / talent';
 
   document.getElementById('doc-m2-author').textContent = `Regard de ${carnet.company_name}`;
   document.getElementById('doc-m2-target').textContent = `sur ${carnet.specialist_name}`;
   document.getElementById('doc-m2-quote').textContent = `« ${carnet.company_review} »`;
+  document.getElementById('doc-m2-sign').textContent = compValid
+    ? 'Témoignage signé · Échange réel confirmé'
+    : 'En attente de validation de l’entreprise / projet';
+
+  if (reciprocityStatusEl) {
+    if (specValid && compValid) {
+      reciprocityStatusEl.textContent = 'Réciprocité complète : les deux regards sont consignés et validés.';
+    } else if (!compValid) {
+      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.company_name} sur ${carnet.specialist_name}.`;
+    } else {
+      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.specialist_name} sur ${carnet.company_name}.`;
+    }
+  }
 }
 
 function populateCarnetSelector() {
-  carnetSelector.innerHTML = carnets.map(c => `
+  const query = (carnetSearch ? carnetSearch.value : '').trim().toLowerCase();
+  const filtered = carnets.filter(c => {
+    if (!query) return true;
+    const haystack = [
+      c.ref_code,
+      c.city,
+      c.period,
+      c.specialist_name,
+      c.company_name
+    ].join(' ').toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const listToRender = filtered.length > 0 ? filtered : [currentCarnet];
+  carnetSelector.innerHTML = listToRender.map(c => `
     <option value="${escapeHtml(c.ref_code)}">
       #${escapeHtml(c.ref_code)} · ${escapeHtml(c.specialist_name)} ⇄ ${escapeHtml(c.company_name)} (${escapeHtml(c.city)})
     </option>
   `).join('');
-  carnetSelector.value = currentCarnet.ref_code;
+
+  if (listToRender.some(c => c.ref_code === currentCarnet.ref_code)) {
+    carnetSelector.value = currentCarnet.ref_code;
+  } else {
+    renderCarnetSheet(listToRender[0]);
+    carnetSelector.value = listToRender[0].ref_code;
+  }
 }
 
 async function loadCarnets() {
@@ -612,26 +673,51 @@ carnetSelector.addEventListener('change', () => {
   }
 });
 
+if (carnetSearch) {
+  carnetSearch.addEventListener('input', populateCarnetSelector);
+}
+
 toggleCarnetFormBtn.addEventListener('click', () => {
+  editingCarnetRef = null;
+  linkedExchangeId = null;
+  carnetForm.reset();
+  document.getElementById('c-spec-validated').checked = true;
+  document.getElementById('c-comp-validated').checked = true;
+  document.getElementById('carnet-form-title').textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
+  document.getElementById('btn-submit-carnet').textContent = 'Enregistrer et générer le Carnet Croisé';
   carnetCreator.classList.toggle('hidden');
 });
 
+if (editCarnetBtn) {
+  editCarnetBtn.addEventListener('click', () => {
+    editingCarnetRef = currentCarnet.ref_code;
+    document.getElementById('carnet-form-title').textContent = `Modifier le Carnet #${currentCarnet.ref_code}`;
+    document.getElementById('btn-submit-carnet').textContent = 'Enregistrer les modifications';
+    document.getElementById('c-city').value = currentCarnet.city || '';
+    document.getElementById('c-period').value = currentCarnet.period || '';
+    document.getElementById('c-spec-name').value = currentCarnet.specialist_name || '';
+    document.getElementById('c-spec-role').value = currentCarnet.specialist_role || '';
+    document.getElementById('c-comp-name').value = currentCarnet.company_name || '';
+    document.getElementById('c-comp-act').value = currentCarnet.company_activity || '';
+    document.getElementById('c-context').value = currentCarnet.context_summary || '';
+    document.getElementById('c-spec-review').value = currentCarnet.specialist_review || '';
+    document.getElementById('c-comp-review').value = currentCarnet.company_review || '';
+    document.getElementById('c-spec-validated').checked = currentCarnet.specialist_validated !== false;
+    document.getElementById('c-comp-validated').checked = currentCarnet.company_validated !== false;
+    carnetCreator.classList.remove('hidden');
+  });
+}
+
 cancelCarnetBtn.addEventListener('click', () => {
+  editingCarnetRef = null;
+  linkedExchangeId = null;
   carnetCreator.classList.add('hidden');
 });
 
 carnetForm.addEventListener('submit', async (e) => {
   e.preventDefault();
 
- const randomCode =
-  'DD-' +
-  new Date().getFullYear() +
-  '-' +
-  String(Math.floor(100 + Math.random() * 900)) +
-  '-' +
-  Math.random().toString(36).slice(2, 5).toUpperCase();
-  const newCarnet = {
-    ref_code: randomCode,
+  const payload = {
     city: document.getElementById('c-city').value.trim(),
     period: document.getElementById('c-period').value.trim(),
     specialist_name: document.getElementById('c-spec-name').value.trim(),
@@ -640,7 +726,48 @@ carnetForm.addEventListener('submit', async (e) => {
     company_activity: document.getElementById('c-comp-act').value.trim(),
     context_summary: document.getElementById('c-context').value.trim(),
     specialist_review: document.getElementById('c-spec-review').value.trim(),
-    company_review: document.getElementById('c-comp-review').value.trim()
+    company_review: document.getElementById('c-comp-review').value.trim(),
+    specialist_validated: document.getElementById('c-spec-validated').checked,
+    company_validated: document.getElementById('c-comp-validated').checked
+  };
+
+  if (editingCarnetRef) {
+    const targetRef = editingCarnetRef;
+    if (supabaseClient && targetRef !== demoCarnet.ref_code) {
+      const { error } = await supabaseClient
+        .from('carnets')
+        .update({ ...payload, updated_at: new Date().toISOString() })
+        .eq('ref_code', targetRef);
+
+      if (error) {
+        alert("Erreur lors de la mise à jour du Carnet : " + error.message);
+        return;
+      }
+    }
+
+    carnets = carnets.map(c => c.ref_code === targetRef ? { ...c, ...payload } : c);
+    currentCarnet = carnets.find(c => c.ref_code === targetRef) || currentCarnet;
+    editingCarnetRef = null;
+    populateCarnetSelector();
+    renderCarnetSheet(currentCarnet);
+    carnetForm.reset();
+    carnetCreator.classList.add('hidden');
+    return;
+  }
+
+  const randomCode =
+    'DD-' +
+    new Date().getFullYear() +
+    '-' +
+    String(Math.floor(100 + Math.random() * 900)) +
+    '-' +
+    Math.random().toString(36).slice(2, 5).toUpperCase();
+
+  const newCarnet = {
+    ref_code: randomCode,
+    ...payload,
+    user_id: currentUser ? currentUser.id : null,
+    exchange_id: linkedExchangeId
   };
 
   if (supabaseClient) {
@@ -653,12 +780,74 @@ carnetForm.addEventListener('submit', async (e) => {
 
   carnets.unshift(newCarnet);
   currentCarnet = newCarnet;
+  linkedExchangeId = null;
   populateCarnetSelector();
   renderCarnetSheet(newCarnet);
 
   carnetForm.reset();
   carnetCreator.classList.add('hidden');
 });
+
+// Réponse / validation croisée en deux temps
+if (toggleCounterpartBtn && counterpartForm) {
+  toggleCounterpartBtn.addEventListener('click', () => {
+    counterpartForm.classList.toggle('hidden');
+    if (cpSaveStatus) cpSaveStatus.textContent = '';
+    const cpSide = document.getElementById('cp-side');
+    const cpQuote = document.getElementById('cp-quote');
+    if (cpSide && cpQuote) {
+      cpQuote.value = cpSide.value === 'company'
+        ? (currentCarnet.company_review || '')
+        : (currentCarnet.specialist_review || '');
+    }
+  });
+}
+
+const cpSideSelect = document.getElementById('cp-side');
+if (cpSideSelect) {
+  cpSideSelect.addEventListener('change', () => {
+    const cpQuote = document.getElementById('cp-quote');
+    if (!cpQuote) return;
+    cpQuote.value = cpSideSelect.value === 'company'
+      ? (currentCarnet.company_review || '')
+      : (currentCarnet.specialist_review || '');
+  });
+}
+
+if (counterpartForm) {
+  counterpartForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const side = document.getElementById('cp-side').value;
+    const quote = document.getElementById('cp-quote').value.trim();
+    if (!quote) return;
+
+    const patch = side === 'company'
+      ? { company_review: quote, company_validated: true }
+      : { specialist_review: quote, specialist_validated: true };
+
+    if (supabaseClient && currentCarnet.ref_code !== demoCarnet.ref_code) {
+      const { error } = await supabaseClient
+        .from('carnets')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('ref_code', currentCarnet.ref_code);
+
+      if (error) {
+        if (cpSaveStatus) cpSaveStatus.textContent = 'Erreur : ' + error.message;
+        return;
+      }
+    }
+
+    currentCarnet = { ...currentCarnet, ...patch };
+    carnets = carnets.map(c => c.ref_code === currentCarnet.ref_code ? currentCarnet : c);
+    renderCarnetSheet(currentCarnet);
+
+    if (cpSaveStatus) cpSaveStatus.textContent = 'Regard validé et enregistré.';
+    setTimeout(() => {
+      counterpartForm.classList.add('hidden');
+      if (cpSaveStatus) cpSaveStatus.textContent = '';
+    }, 1200);
+  });
+}
 
 // --- 8. MODALE DE PRISE DE CONTACT ---
 const connectModal = document.getElementById('connect-modal');
