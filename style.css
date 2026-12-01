@@ -6,6 +6,8 @@
   --primary: #2C1E16;
   --accent: #C86D51;
   --accent-soft: #F7EAE5;
+  --talent-bg: #E8F1EC;
+  --talent-ink: #1F4E3A;
   --border: #E6E0D6;
   --radius: 12px;
 }
@@ -14,6 +16,10 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+.hidden {
+  display: none !important;
 }
 
 body {
@@ -111,7 +117,7 @@ body {
 
 /* Manifeste */
 .manifesto {
-  padding: 40px 0 32px;
+  padding: 36px 0 30px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 32px;
 }
@@ -163,10 +169,15 @@ body {
 
 .section-head h2,
 .form-card h2,
+.form-card h3,
 .carnet-toolbar h2 {
   font-family: 'Lora', serif;
   font-size: 1.45rem;
   color: var(--primary);
+}
+
+.form-card h3 {
+  font-size: 1.25rem;
 }
 
 .filter-bar {
@@ -212,6 +223,7 @@ input:focus, select:focus, textarea:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 0.8rem;
 }
@@ -225,6 +237,11 @@ input:focus, select:focus, textarea:focus {
 .badge-expert {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.badge-talent {
+  background: var(--talent-bg);
+  color: var(--talent-ink);
 }
 
 .badge-company {
@@ -255,6 +272,7 @@ input:focus, select:focus, textarea:focus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .card-topic {
@@ -295,12 +313,12 @@ input:focus, select:focus, textarea:focus {
   background: var(--bg);
 }
 
-/* Formulaire de publication */
+/* Formulaire de publication & bandeau compte */
 .form-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 28px;
+  padding: 24px 28px;
   max-width: 720px;
 }
 
@@ -353,6 +371,7 @@ input:focus, select:focus, textarea:focus {
 .carnet-actions {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .carnet-sheet {
