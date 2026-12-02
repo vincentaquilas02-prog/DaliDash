@@ -352,7 +352,10 @@
         </div>
 
         <div class="sheet-context">
-          <h4>Cadre concret de l’échange</h4>
+          <h4>Cadre concret de l’échange</h4><div class="form-group">
+            <label for="c-junction-code">Code de mise en jonction (optionnel)</label>
+            <input type="text" id="c-junction-code" placeholder="Ex. JON-2026-482-X9 (ou laissez vide pour en générer un)" />
+          </div>
           <p id="doc-context">
             Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.
           </p>
@@ -382,10 +385,17 @@
           </div>
         </div>
 
-        <div class="sheet-footer">
+<div class="sheet-footer">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <span id="doc-junction-code" style="font-size: 0.85rem; color: var(--muted);">Code de jonction : —</span>
+            <button type="button" class="btn-outline" id="btn-like-carnet">
+              Apprécier ce Carnet (<span id="doc-likes-count">0</span>)
+            </button>
+          </div>
           <p>Document généré sur DaliDash · Aucune note chiffrée, uniquement le récit réciproque d’une rencontre réelle.</p>
           <p id="carnet-reciprocity-status" style="margin-top: 6px; font-weight: 500;"></p>
         </div>
+          
       </article>
 
       <!-- Compléter ou valider le regard de l'autre partie -->
@@ -397,7 +407,27 @@
           </div>
           <button type="button" class="btn-outline" id="btn-toggle-counterpart">Compléter / Valider mon regard</button>
         </div>
+<!-- Commentaires de la communauté sur ce Carnet Croisé -->
+      <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
+        <h3>Échanges &amp; commentaires autour de ce Carnet</h3>
+        <p class="form-intro">Les membres peuvent laisser un retour ou une question constructive sur cette rencontre.</p>
 
+        <div id="carnet-comments-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>
+        </div>
+
+        <form id="carnet-comment-form">
+          <div class="form-group">
+            <label for="cc-author">Votre nom ou structure</label>
+            <input type="text" id="cc-author" placeholder="Ex. Marc-Antoine K. ou Atelier Kora" required />
+          </div>
+          <div class="form-group">
+            <label for="cc-body">Votre commentaire</label>
+            <textarea id="cc-body" rows="2" placeholder="Partagez un mot sur ce retour d'expérience..." required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Publier le commentaire</button>
+        </form>
+      </div>
         <form id="counterpart-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
           <div class="form-group">
             <label for="cp-side">Je complète le regard de</label>
