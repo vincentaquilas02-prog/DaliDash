@@ -395,11 +395,16 @@ function renderListings() {
         </div>
         <h3>${safeName} — ${escapeHtml(item.specialty)}</h3>
         <p class="card-desc">${escapeHtml(item.bio)}</p>
-        <div class="card-footer">
+<div class="card-footer">
           <span class="card-topic">Sujet : ${escapeHtml(item.topic)}</span>
-          <button class="btn-outline" onclick="openConnectModal('${safeJsName}')">
-            Proposer un échange
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            ${currentUser && item.user_id === currentUser.id
+              ? `<button class="btn-outline" onclick="deleteListing(${item.id})">Clôturer</button>`
+              : ''}
+            <button class="btn-outline" onclick="openConnectModal('${safeJsName}')">
+              Proposer un échange
+            </button>
+          </div>
         </div>
       </article>
     `;
@@ -411,7 +416,21 @@ if (filterCity) filterCity.addEventListener('input', renderListings);
 
 // --- 5. PUBLICATION D'UN CRÉNEAU ---
 const publishForm = document.getElementById('publish-form');
-
+window.deleteListing = async function(listingId) {
+  if (!confirm('Retirer ce créneau des rencontres ouvertes ?')) return;
+  if (supabaseClient) {
+    const { error } = await supabaseClient
+      .from('listings')
+      .delete()
+      .eq('id', listingId);
+    if (error) {
+      alert('Impossible de retirer ce créneau : ' + error.message);
+      return;
+    }
+  }
+  listings = listings.filter(item => item.id !== listingId);
+  renderListings();
+};
 if (publishForm) {
   publishForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -464,7 +483,12 @@ function renderExchanges() {
     const st = inv.status || 'en_attente';
     return statusFilter === 'all' || st === statusFilter;
   });
-
+const badgeEl = document.getElementById('exchanges-badge');
+  if (badgeEl) {
+    const pendingCount = exchanges.filter(inv => (inv.status || 'en_attente') === 'en_attente').length;
+    badgeEl.textContent = String(pendingCount);
+    badgeEl.classList.toggle('hidden', pendingCount === 0);
+  }
   if (visibleExchanges.length === 0) {
     exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
     return;
@@ -1074,4 +1098,10 @@ if (copyLinkBtn) {
 // Initialisation globale
 initAuth();
 loadListings();
+loadCarnets();initAuth();
+loadListings();
 loadCarnets();
+loadExchanges();initAuth();
+loadListings();
+loadCarnets();
+loadExchanges();
