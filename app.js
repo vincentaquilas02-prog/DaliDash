@@ -367,7 +367,8 @@ function renderListings() {
   const roleValue = filterRole ? filterRole.value : 'all';
   const cityValue = filterCity ? filterCity.value.trim().toLowerCase() : '';
 
-  const filtered = listings.filter(item => {
+  const filtered = listings.filter(item => {const matchMine = !onlyMineListings || (currentUser && item.user_id === currentUser.id);
+return matchRole && matchCity && matchMine;document.getElementById('filter-my-listings')?.addEventListener('change', renderListings);
     const matchRole = roleValue === 'all' || item.role === roleValue;
     const matchCity = !cityValue || (item.city && item.city.toLowerCase().includes(cityValue));
     return matchRole && matchCity;
@@ -479,7 +480,15 @@ function renderExchanges() {
   if (!exchangesList) return;
   const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
 
-  const visibleExchanges = exchanges.filter(inv => {
+  const visibleExchanges = exchanges.filter(inv => {const isMine = !currentUser
+  ? false
+  : (inv.sender_user_id === currentUser.id) ||
+    myLabels.some(lbl =>
+      (inv.target_name && inv.target_name.toLowerCase().includes(lbl)) ||
+      (inv.sender_contact && inv.sender_contact.toLowerCase().includes(lbl))
+    );
+const matchMine = !onlyMineExchanges || isMine;
+return matchStatus && matchMine;document.getElementById('filter-my-exchanges')?.addEventListener('change', renderExchanges);
     const st = inv.status || 'en_attente';
     return statusFilter === 'all' || st === statusFilter;
   });
