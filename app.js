@@ -24,6 +24,8 @@ const fallbackListings = [
 
 const demoCarnet = {
   ref_code: 'DD-2026-001',
+  junction_code: 'JON-2026-001-DEMO',
+  likes_count: 0,
   city: 'Douala',
   period: 'Novembre 2026',
   specialist_name: 'Hélène M.',
@@ -206,6 +208,8 @@ async function fetchOrCreateProfile(user, fallbackName = '', fallbackRole = 'tal
     currentProfile = created || profilePayload;
   }
   renderAuthUI();
+  renderListings();
+  renderExchanges();
 }
 
 if (profileEditForm) {
@@ -261,6 +265,8 @@ async function initAuth() {
     } else {
       currentProfile = null;
       renderAuthUI();
+      renderListings();
+      renderExchanges();
     }
   });
 }
@@ -333,6 +339,8 @@ if (logoutBtn) {
     currentUser = null;
     currentProfile = null;
     renderAuthUI();
+    renderListings();
+    renderExchanges();
   });
 }
 
@@ -361,17 +369,19 @@ async function loadListings() {
 const listingsGrid = document.getElementById('listings-grid');
 const filterRole = document.getElementById('filter-role');
 const filterCity = document.getElementById('filter-city');
+const filterMyListings = document.getElementById('filter-my-listings');
 
 function renderListings() {
   if (!listingsGrid) return;
   const roleValue = filterRole ? filterRole.value : 'all';
   const cityValue = filterCity ? filterCity.value.trim().toLowerCase() : '';
+  const onlyMineListings = filterMyListings ? filterMyListings.checked : false;
 
-  const filtered = listings.filter(item => {const matchMine = !onlyMineListings || (currentUser && item.user_id === currentUser.id);
-return matchRole && matchCity && matchMine;document.getElementById('filter-my-listings')?.addEventListener('change', renderListings);
+  const filtered = listings.filter(item => {
     const matchRole = roleValue === 'all' || item.role === roleValue;
     const matchCity = !cityValue || (item.city && item.city.toLowerCase().includes(cityValue));
-    return matchRole && matchCity;
+    const matchMine = !onlyMineListings || (currentUser && item.user_id === currentUser.id);
+    return matchRole && matchCity && matchMine;
   });
 
   if (filtered.length === 0) {
@@ -396,13 +406,13 @@ return matchRole && matchCity && matchMine;document.getElementById('filter-my-li
         </div>
         <h3>${safeName} — ${escapeHtml(item.specialty)}</h3>
         <p class="card-desc">${escapeHtml(item.bio)}</p>
-<div class="card-footer">
+        <div class="card-footer">
           <span class="card-topic">Sujet : ${escapeHtml(item.topic)}</span>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             ${currentUser && item.user_id === currentUser.id
-              ? `<button class="btn-outline" onclick="deleteListing(${item.id})">Clôturer</button>`
+              ? `<button type="button" class="btn-outline" onclick="deleteListing(${item.id})">Clôturer</button>`
               : ''}
-            <button class="btn-outline" onclick="openConnectModal('${safeJsName}')">
+            <button type="button" class="btn-outline" onclick="openConnectModal('${safeJsName}')">
               Proposer un échange
             </button>
           </div>
@@ -414,24 +424,11 @@ return matchRole && matchCity && matchMine;document.getElementById('filter-my-li
 
 if (filterRole) filterRole.addEventListener('change', renderListings);
 if (filterCity) filterCity.addEventListener('input', renderListings);
+if (filterMyListings) filterMyListings.addEventListener('change', renderListings);
 
-// --- 5. PUBLICATION D'UN CRÉNEAU ---
+// --- 5. PUBLICATION ET CLÔTURE D'UN CRÉNEAU ---
 const publishForm = document.getElementById('publish-form');
-window.deleteListing = async function(listingId) {
-  if (!confirm('Retirer ce créneau des rencontres ouvertes ?')) return;
-  if (supabaseClient) {
-    const { error } = await supabaseClient
-      .from('listings')
-      .delete()
-      .eq('id', listingId);
-    if (error) {
-      alert('Impossible de retirer ce créneau : ' + error.message);
-      return;
-    }
-  }
-  listings = listings.filter(item => item.id !== listingId);
-  renderListings();
-};
+
 if (publishForm) {
   publishForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -465,10 +462,27 @@ if (publishForm) {
   });
 }
 
+window.deleteListing = async function(listingId) {
+  if (!confirm('Retirer ce créneau des rencontres ouvertes ?')) return;
+  if (supabaseClient) {
+    const { error } = await supabaseClient
+      .from('listings')
+      .delete()
+      .eq('id', listingId);
+    if (error) {
+      alert('Impossible de retirer ce créneau : ' + error.message);
+      return;
+    }
+  }
+  listings = listings.filter(item => item.id !== listingId);
+  renderListings();
+};
+
 // --- 6. MES ÉCHANGES (INVITATIONS + STATUTS + MESSAGERIE DE PRÉPARATION) ---
 const exchangesList = document.getElementById('exchanges-list');
 const refreshExchangesBtn = document.getElementById('btn-refresh-exchanges');
 const filterExchangeStatus = document.getElementById('filter-exchange-status');
+const filterMyExchanges = document.getElementById('filter-my-exchanges');
 const threadPanel = document.getElementById('exchange-thread-panel');
 const threadTitle = document.getElementById('thread-title');
 const threadSubtitle = document.getElementById('thread-subtitle');
@@ -477,27 +491,34 @@ const threadMessageForm = document.getElementById('thread-message-form');
 const closeThreadBtn = document.getElementById('btn-close-thread');
 
 function renderExchanges() {
-  if (!exchangesList) return;
-  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
-
-  const visibleExchanges = exchanges.filter(inv => {const isMine = !currentUser
-  ? false
-  : (inv.sender_user_id === currentUser.id) ||
-    myLabels.some(lbl =>
-      (inv.target_name && inv.target_name.toLowerCase().includes(lbl)) ||
-      (inv.sender_contact && inv.sender_contact.toLowerCase().includes(lbl))
-    );
-const matchMine = !onlyMineExchanges || isMine;
-return matchStatus && matchMine;document.getElementById('filter-my-exchanges')?.addEventListener('change', renderExchanges);
-    const st = inv.status || 'en_attente';
-    return statusFilter === 'all' || st === statusFilter;
-  });
-const badgeEl = document.getElementById('exchanges-badge');
+  const badgeEl = document.getElementById('exchanges-badge');
   if (badgeEl) {
     const pendingCount = exchanges.filter(inv => (inv.status || 'en_attente') === 'en_attente').length;
     badgeEl.textContent = String(pendingCount);
     badgeEl.classList.toggle('hidden', pendingCount === 0);
   }
+
+  if (!exchangesList) return;
+  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
+  const onlyMineExchanges = filterMyExchanges ? filterMyExchanges.checked : false;
+  const myLabels = [currentProfile?.full_name, currentUser?.email]
+    .filter(Boolean)
+    .map(v => v.trim().toLowerCase());
+
+  const visibleExchanges = exchanges.filter(inv => {
+    const st = inv.status || 'en_attente';
+    const matchStatus = statusFilter === 'all' || st === statusFilter;
+    const isMine = !currentUser
+      ? false
+      : (inv.sender_user_id === currentUser.id) ||
+        myLabels.some(lbl =>
+          (inv.target_name && inv.target_name.toLowerCase().includes(lbl)) ||
+          (inv.sender_contact && inv.sender_contact.toLowerCase().includes(lbl))
+        );
+    const matchMine = !onlyMineExchanges || isMine;
+    return matchStatus && matchMine;
+  });
+
   if (visibleExchanges.length === 0) {
     exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
     return;
@@ -667,7 +688,6 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
     const submitBtn = document.getElementById('btn-submit-carnet');
     if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
     if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
-    carnetCreator.classList.remove('hidden');
   }
   const compInput = document.getElementById('c-comp-name');
   if (compInput && partnerName) {
@@ -681,16 +701,23 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
   if (cityInput && currentProfile?.city) {
     cityInput.value = currentProfile.city;
   }
+  const juncInput = document.getElementById('c-junction-code');
+  if (juncInput) {
+    const suffix = exchangeId ? `EX${exchangeId}` : Math.random().toString(36).slice(2, 6).toUpperCase();
+    juncInput.value = `JON-${new Date().getFullYear()}-${suffix}`;
+  }
   const specVal = document.getElementById('c-spec-validated');
   const compVal = document.getElementById('c-comp-validated');
   if (specVal) specVal.checked = true;
   if (compVal) compVal.checked = false;
+  if (carnetCreator) carnetCreator.classList.remove('hidden');
 };
 
 async function loadExchanges() {
-  if (!exchangesList) return;
   if (!supabaseClient) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
+    if (exchangesList) {
+      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
+    }
     return;
   }
 
@@ -700,7 +727,9 @@ async function loadExchanges() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
+    if (exchangesList) {
+      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
+    }
     return;
   }
 
@@ -714,6 +743,10 @@ if (refreshExchangesBtn) {
 
 if (filterExchangeStatus) {
   filterExchangeStatus.addEventListener('change', renderExchanges);
+}
+
+if (filterMyExchanges) {
+  filterMyExchanges.addEventListener('change', renderExchanges);
 }
 
 // --- 7. GESTION COMPLÈTE DES CARNETS CROISÉS ---
@@ -739,6 +772,25 @@ function renderCarnetSheet(carnet) {
   document.getElementById('doc-comp-name').textContent = carnet.company_name;
   document.getElementById('doc-comp-act').textContent = carnet.company_activity;
   document.getElementById('doc-context').textContent = carnet.context_summary;
+
+  const juncEl = document.getElementById('doc-junction-code');
+  if (juncEl) {
+    juncEl.textContent = carnet.junction_code
+      ? `Code de jonction : ${carnet.junction_code}`
+      : 'Code de jonction : —';
+  }
+
+  const likesCountEl = document.getElementById('doc-likes-count');
+  const likeBtnEl = document.getElementById('btn-like-carnet');
+  const currentLikes = Number(carnet.likes_count || 0);
+  if (likesCountEl) likesCountEl.textContent = String(currentLikes);
+  if (likeBtnEl) {
+    const alreadyLiked = localStorage.getItem(`dd_liked_${carnet.ref_code}`) === '1';
+    likeBtnEl.disabled = alreadyLiked;
+    likeBtnEl.textContent = alreadyLiked
+      ? `Carnet apprécié (${currentLikes})`
+      : `Apprécier ce Carnet (${currentLikes})`;
+  }
 
   const specValid = carnet.specialist_validated !== false;
   const compValid = carnet.company_validated !== false;
@@ -772,6 +824,8 @@ function renderCarnetSheet(carnet) {
       reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.specialist_name} sur ${carnet.company_name}.`;
     }
   }
+
+  loadCarnetComments(carnet.ref_code);
 }
 
 function populateCarnetSelector() {
@@ -781,6 +835,7 @@ function populateCarnetSelector() {
     if (!query) return true;
     const haystack = [
       c.ref_code,
+      c.junction_code || '',
       c.city,
       c.period,
       c.specialist_name,
@@ -879,6 +934,8 @@ if (editCarnetBtn && carnetCreator) {
     document.getElementById('c-comp-name').value = currentCarnet.company_name || '';
     document.getElementById('c-comp-act').value = currentCarnet.company_activity || '';
     document.getElementById('c-context').value = currentCarnet.context_summary || '';
+    const juncInput = document.getElementById('c-junction-code');
+    if (juncInput) juncInput.value = currentCarnet.junction_code || '';
     document.getElementById('c-spec-review').value = currentCarnet.specialist_review || '';
     document.getElementById('c-comp-review').value = currentCarnet.company_review || '';
     const specVal = document.getElementById('c-spec-validated');
@@ -903,6 +960,14 @@ if (carnetForm) {
 
     const specVal = document.getElementById('c-spec-validated');
     const compVal = document.getElementById('c-comp-validated');
+    const rawJunction = document.getElementById('c-junction-code')?.value.trim().toUpperCase() || '';
+    const generatedJunction =
+      'JON-' +
+      new Date().getFullYear() +
+      '-' +
+      String(Math.floor(100 + Math.random() * 900)) +
+      '-' +
+      Math.random().toString(36).slice(2, 4).toUpperCase();
 
     const payload = {
       city: document.getElementById('c-city').value.trim(),
@@ -912,6 +977,8 @@ if (carnetForm) {
       company_name: document.getElementById('c-comp-name').value.trim(),
       company_activity: document.getElementById('c-comp-act').value.trim(),
       context_summary: document.getElementById('c-context').value.trim(),
+      junction_code: rawJunction || currentCarnet?.junction_code || generatedJunction,
+      likes_count: editingCarnetRef ? Number(currentCarnet?.likes_count || 0) : 0,
       specialist_review: document.getElementById('c-spec-review').value.trim(),
       company_review: document.getElementById('c-comp-review').value.trim(),
       specialist_validated: specVal ? specVal.checked : true,
@@ -1036,6 +1103,107 @@ if (counterpartForm) {
   });
 }
 
+const likeCarnetBtn = document.getElementById('btn-like-carnet');
+if (likeCarnetBtn) {
+  likeCarnetBtn.addEventListener('click', async () => {
+    if (!currentCarnet || !currentCarnet.ref_code) return;
+    const likeKey = `dd_liked_${currentCarnet.ref_code}`;
+    if (localStorage.getItem(likeKey) === '1') return;
+
+    const nextLikes = Number(currentCarnet.likes_count || 0) + 1;
+
+    if (supabaseClient && currentCarnet.ref_code !== demoCarnet.ref_code) {
+      const { error } = await supabaseClient
+        .from('carnets')
+        .update({ likes_count: nextLikes })
+        .eq('ref_code', currentCarnet.ref_code);
+
+      if (error) {
+        alert("Impossible d'enregistrer votre soutien : " + error.message);
+        return;
+      }
+    }
+
+    localStorage.setItem(likeKey, '1');
+    currentCarnet = { ...currentCarnet, likes_count: nextLikes };
+    carnets = carnets.map(c => c.ref_code === currentCarnet.ref_code ? currentCarnet : c);
+    renderCarnetSheet(currentCarnet);
+  });
+}
+
+async function loadCarnetComments(carnetRef) {
+  const commentsListEl = document.getElementById('carnet-comments-list');
+  if (!commentsListEl) return;
+
+  if (!supabaseClient) {
+    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour afficher les commentaires.</p>`;
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('carnet_comments')
+    .select('*')
+    .eq('carnet_ref', carnetRef)
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement commentaires : ${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>`;
+    return;
+  }
+
+  commentsListEl.innerHTML = data.map(comment => {
+    const dateLabel = comment.created_at
+      ? new Date(comment.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
+      : '';
+    return `
+      <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+        <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 4px;">
+          <strong>${escapeHtml(comment.author_name || 'Membre')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
+        </div>
+        <div style="font-size: 0.92rem;">${escapeHtml(comment.body || '')}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+const carnetCommentForm = document.getElementById('carnet-comment-form');
+if (carnetCommentForm) {
+  carnetCommentForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentCarnet || !currentCarnet.ref_code) return;
+
+    const authorInput = document.getElementById('cc-author');
+    const bodyInput = document.getElementById('cc-body');
+    const authorName = authorInput ? authorInput.value.trim() : '';
+    const bodyText = bodyInput ? bodyInput.value.trim() : '';
+    if (!authorName || !bodyText) return;
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient.from('carnet_comments').insert([
+        {
+          carnet_ref: currentCarnet.ref_code,
+          author_name: authorName,
+          author_user_id: currentUser ? currentUser.id : null,
+          body: bodyText
+        }
+      ]);
+
+      if (error) {
+        alert('Erreur lors de la publication du commentaire : ' + error.message);
+        return;
+      }
+    }
+
+    if (bodyInput) bodyInput.value = '';
+    await loadCarnetComments(currentCarnet.ref_code);
+  });
+}
+
 // --- 8. MODALE DE PRISE DE CONTACT ---
 const connectModal = document.getElementById('connect-modal');
 const modalTargetText = document.getElementById('modal-target-text');
@@ -1082,9 +1250,7 @@ window.confirmConnect = async function() {
 
   alert(`Votre invitation d'échange a bien été enregistrée pour ${selectedTargetName} !`);
   window.closeConnectModal();
-  if (document.getElementById('view-exchanges')?.classList.contains('active')) {
-    loadExchanges();
-  }
+  loadExchanges();
 };
 
 // --- 9. COPIE DU LIEN DIRECT DU CARNET CROISÉ ---
@@ -1106,11 +1272,6 @@ if (copyLinkBtn) {
 
 // Initialisation globale
 initAuth();
-loadListings();
-loadCarnets();initAuth();
-loadListings();
-loadCarnets();
-loadExchanges();initAuth();
 loadListings();
 loadCarnets();
 loadExchanges();
