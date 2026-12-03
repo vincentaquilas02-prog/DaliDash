@@ -572,7 +572,22 @@ input:focus, select:focus, textarea:focus {
   .view {
     display: none !important;
   }
-  #view-carnet {
+  #view-carnet {<!-- Accès / complétion d'un Carnet par code de jonction -->
+      <div class="form-card no-print" style="margin-bottom: 20px; max-width: 100%; padding: 16px 20px;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <strong style="font-size: 0.98rem;">Vérifier ou rejoindre un Carnet par code de jonction</strong>
+            <p class="form-intro" style="margin: 2px 0 0 0; font-size: 0.86rem;">
+              Saisissez le code partagé entre les deux parties pour ouvrir la fiche correspondante et apposer votre validation croisée.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <input type="text" id="junction-lookup-input" placeholder="Ex. DDJ-261203-4829-7" style="max-width: 220px;" />
+            <button type="button" class="btn-outline" id="btn-lookup-junction">Ouvrir par code</button>
+          </div>
+        </div>
+        <p id="junction-lookup-status" style="margin: 8px 0 0 0; font-size: 0.85rem; color: var(--muted);"></p>
+      </div>
     display: block !important;
   }
   .carnet-sheet {

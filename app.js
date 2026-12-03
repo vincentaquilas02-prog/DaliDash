@@ -50,7 +50,32 @@ let selectedTargetName = '';
 let currentUser = null;
 let currentProfile = null;
 
-function escapeHtml(value = '') {
+function escapeHtml(value = '')function generateObjectiveJunctionCode(seedNum = null) {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const datePart = `${yy}${mm}${dd}`;
+
+  const core = seedNum
+    ? String(Math.abs(Number(seedNum))).padStart(4, '0').slice(-4)
+    : String(Math.floor(1000 + Math.random() * 9000));
+
+  const digits = (datePart + core).split('').map(Number);
+  const checkDigit = digits.reduce((acc, n, idx) => acc + n * (idx + 1), 0) % 10;
+
+  return `DDJ-${datePart}-${core}-${checkDigit}`;
+}
+
+function isValidJunctionFormat(code = '') {
+  const cleaned = String(code).trim().toUpperCase();
+  const match = /^DDJ-(\d{6})-(\d{4})-(\d)$/.exec(cleaned);
+  if (!match) return false;
+  const [, datePart, core, checkStr] = match;
+  const digits = (datePart + core).split('').map(Number);
+  const expected = digits.reduce((acc, n, idx) => acc + n * (idx + 1), 0) % 10;
+  return Number(checkStr) === expected;
+} {
   return String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -399,7 +424,7 @@ function renderListings() {
     const safeJsName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
     return `
-      <article class="card">
+      < class="card">
         <div class="card-meta">
           <span class="badge ${badgeClass}">${badgeLabel}</span>
           <span class="card-location">${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
