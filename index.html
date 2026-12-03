@@ -1,1340 +1,497 @@
-// --- 1. DONNÉES DE SECOURS ---
-const fallbackListings = [
-  {
-    id: 1,
-    role: 'specialiste',
-    name: 'Marc-Antoine K.',
-    specialty: "Architecture Logistique & Chaîne d'approvisionnement",
-    city: 'Douala',
-    dates: '12 – 16 Déc. 2026',
-    topic: 'Flux & Organisation',
-    bio: "De passage à Douala pour 5 jours. Disponible pour échanger physiquement avec des PME locales sur l'optimisation de leurs flux et stocks, sans engagement commercial."
-  },
-  {
-    id: 2,
-    role: 'entreprise',
-    name: 'Atelier Kora',
-    specialty: 'Transformation Agroalimentaire',
-    city: 'Yaoundé',
-    dates: 'Ouvert cette semaine',
-    topic: 'Conditionnement & Qualité',
-    bio: "Nous ouvrons notre atelier à un spécialiste du conditionnement ou de la qualité pour un regard extérieur constructif autour d'un café et d'une visite terrain."
-  }
-];
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DaliDash — Rencontres &amp; Carnets Croisés</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="logo-mark">D</div>
+      <div>
+        <h1>DaliDash</h1>
+        <p class="tagline">Rencontres &amp; Carnets Croisés</p>
+      </div>
+    </div>
+    <nav class="nav-tabs">
+      <button class="nav-btn active" data-view="explore">Rencontres ouvertes</button>
+      <button class="nav-btn" data-view="publish">Annoncer un créneau</button>
+      <button class="nav-btn" data-view="exchanges">Mes Échanges <span id="exchanges-badge" class="badge badge-expert hidden" style="margin-left: 4px; padding: 2px 7px; font-size: 0.72rem;">0</span></button>
+      <button class="nav-btn" data-view="carnet">Carnet Croisé</button>
+    </nav>
+  </header>
 
-const demoCarnet = {
-  ref_code: 'DD-2026-001',
-  junction_code: 'DDJ-261203-0001-3',
-  likes_count: 0,
-  city: 'Douala',
-  period: 'Novembre 2026',
-  specialist_name: 'Hélène M.',
-  specialist_role: 'Stratégie Commerciale & Distribution',
-  company_name: 'Maison Nyambe',
-  company_activity: 'Artisanat & Mobilier contemporain · Douala',
-  context_summary: 'Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.',
-  specialist_review: "Une équipe d'une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète.",
-  company_review: "Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange.",
-  specialist_validated: true,
-  company_validated: true,
-  specialist_validated_at: null,
-  company_validated_at: null
-};
-
-let listings = [];
-let carnets = [demoCarnet];
-let exchanges = [];
-let currentCarnet = demoCarnet;
-let editingCarnetRef = null;
-let linkedExchangeId = null;
-let activeExchangeId = null;
-let selectedTargetName = '';
-let currentUser = null;
-let currentProfile = null;
-
-function escapeHtml(value = '') {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function generateObjectiveJunctionCode(seedNum = null) {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const datePart = `${yy}${mm}${dd}`;
-
-  const core = seedNum
-    ? String(Math.abs(Number(seedNum))).padStart(4, '0').slice(-4)
-    : String(Math.floor(1000 + Math.random() * 9000));
-
-  const digits = (datePart + core).split('').map(Number);
-  const checkDigit = digits.reduce((acc, n, idx) => acc + n * (idx + 1), 0) % 10;
-
-  return `DDJ-${datePart}-${core}-${checkDigit}`;
-}
-
-function isValidJunctionFormat(code = '') {
-  const cleaned = String(code).trim().toUpperCase();
-  const match = /^DDJ-(\d{6})-(\d{4})-(\d)$/.exec(cleaned);
-  if (!match) return false;
-  const [, datePart, core, checkStr] = match;
-  const digits = (datePart + core).split('').map(Number);
-  const expected = digits.reduce((acc, n, idx) => acc + n * (idx + 1), 0) % 10;
-  return Number(checkStr) === expected;
-}
-
-function getRoleLabel(role) {
-  if (role === 'specialiste') return 'Spécialiste de passage';
-  if (role === 'talent_local') return 'Talent local disponible';
-  return 'Entreprise locale';
-}
-
-function getRoleBadgeClass(role) {
-  if (role === 'specialiste') return 'badge-expert';
-  if (role === 'talent_local') return 'badge-talent';
-  return 'badge-company';
-}
-
-function getExchangeStatusLabel(status) {
-  if (status === 'convenu') return 'Échange convenu';
-  if (status === 'effectue') return 'Rencontre effectuée';
-  return 'En attente';
-}
-
-// --- 2. NAVIGATION ENTRE LES ONGLETS ---
-const navButtons = document.querySelectorAll('.nav-btn');
-const views = document.querySelectorAll('.view');
-
-function switchView(viewName) {
-  navButtons.forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.view === viewName);
-  });
-  views.forEach(view => {
-    view.classList.toggle('active', view.id === `view-${viewName}`);
-  });
-  if (viewName === 'exchanges') {
-    loadExchanges();
-  }
-}
-
-navButtons.forEach(btn => {
-  btn.addEventListener('click', () => switchView(btn.dataset.view));
-});
-
-// --- 3. COMPTES UTILISATEURS (SUPABASE AUTH + PROFILES) ---
-const toggleAuthFormBtn = document.getElementById('btn-toggle-auth-form');
-const authForm = document.getElementById('auth-form');
-const authLoggedOut = document.getElementById('auth-logged-out');
-const authLoggedIn = document.getElementById('auth-logged-in');
-const authStatus = document.getElementById('auth-status');
-const signupBtn = document.getElementById('btn-signup');
-const logoutBtn = document.getElementById('btn-logout');
-const userDisplayName = document.getElementById('user-display-name');
-const userDisplayRole = document.getElementById('user-display-role');
-const userDisplayMeta = document.getElementById('user-display-meta');
-const toggleProfileEditBtn = document.getElementById('btn-toggle-profile-edit');
-const profileEditForm = document.getElementById('profile-edit-form');
-const profileSaveStatus = document.getElementById('profile-save-status');
-
-if (toggleAuthFormBtn && authForm) {
-  toggleAuthFormBtn.addEventListener('click', () => {
-    authForm.classList.toggle('hidden');
-  });
-}
-
-if (toggleProfileEditBtn && profileEditForm) {
-  toggleProfileEditBtn.addEventListener('click', () => {
-    profileEditForm.classList.toggle('hidden');
-    if (profileSaveStatus) profileSaveStatus.textContent = '';
-  });
-}
-
-function applyProfileToForm() {
-  const pubNameInput = document.getElementById('pub-name');
-  const pubRoleSelect = document.getElementById('pub-role');
-  const pubCityInput = document.getElementById('pub-city');
-  const pubSpecialtyInput = document.getElementById('pub-specialty');
-
-  if (!currentProfile) return;
-  if (pubNameInput && !pubNameInput.value.trim()) {
-    pubNameInput.value = currentProfile.full_name || '';
-  }
-  if (pubRoleSelect && currentProfile.role) {
-    pubRoleSelect.value = currentProfile.role;
-  }
-  if (pubCityInput && !pubCityInput.value.trim() && currentProfile.city) {
-    pubCityInput.value = currentProfile.city;
-  }
-  if (pubSpecialtyInput && !pubSpecialtyInput.value.trim() && currentProfile.specialty) {
-    pubSpecialtyInput.value = currentProfile.specialty;
-  }
-}
-
-function renderAuthUI() {
-  if (!authLoggedOut || !authLoggedIn) return;
-
-  if (currentUser) {
-    authLoggedOut.classList.add('hidden');
-    authLoggedIn.classList.remove('hidden');
-
-    const displayName = currentProfile?.full_name || currentUser.email || 'Membre';
-    const role = currentProfile?.role || 'talent_local';
-    const city = currentProfile?.city || '';
-    const specialty = currentProfile?.specialty || '';
-
-    if (userDisplayName) userDisplayName.textContent = displayName;
-    if (userDisplayRole) {
-      userDisplayRole.textContent = getRoleLabel(role);
-      userDisplayRole.className = `badge ${getRoleBadgeClass(role)}`;
-    }
-
-    if (userDisplayMeta) {
-      const parts = [city, specialty].filter(Boolean);
-      userDisplayMeta.textContent = parts.length > 0 ? `· ${parts.join(' · ')}` : '';
-    }
-
-    const profCityInput = document.getElementById('prof-city');
-    const profSpecInput = document.getElementById('prof-specialty');
-    if (profCityInput) profCityInput.value = city;
-    if (profSpecInput) profSpecInput.value = specialty;
-
-    applyProfileToForm();
-  } else {
-    authLoggedOut.classList.remove('hidden');
-    authLoggedIn.classList.add('hidden');
-    if (profileEditForm) profileEditForm.classList.add('hidden');
-  }
-}
-
-async function fetchOrCreateProfile(user, fallbackName = '', fallbackRole = 'talent_local') {
-  if (!supabaseClient || !user) return;
-
-  const { data } = await supabaseClient
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (data) {
-    currentProfile = data;
-  } else {
-    const profilePayload = {
-      id: user.id,
-      full_name: fallbackName || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Membre',
-      role: fallbackRole || user.user_metadata?.role || 'talent_local',
-      city: '',
-      specialty: ''
-    };
-    const { data: created } = await supabaseClient
-      .from('profiles')
-      .insert([profilePayload])
-      .select()
-      .maybeSingle();
-    currentProfile = created || profilePayload;
-  }
-  renderAuthUI();
-  renderListings();
-  renderExchanges();
-}
-
-if (profileEditForm) {
-  profileEditForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!supabaseClient || !currentUser) return;
-
-    const city = document.getElementById('prof-city').value.trim();
-    const specialty = document.getElementById('prof-specialty').value.trim();
-
-    if (profileSaveStatus) profileSaveStatus.textContent = 'Enregistrement...';
-
-    const { data, error } = await supabaseClient
-      .from('profiles')
-      .update({ city, specialty })
-      .eq('id', currentUser.id)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      if (profileSaveStatus) profileSaveStatus.textContent = 'Erreur : ' + error.message;
-      return;
-    }
-
-    currentProfile = data || { ...(currentProfile || {}), city, specialty };
-    renderAuthUI();
-    if (profileSaveStatus) profileSaveStatus.textContent = 'Profil enregistré.';
-    setTimeout(() => {
-      profileEditForm.classList.add('hidden');
-      if (profileSaveStatus) profileSaveStatus.textContent = '';
-    }, 1200);
-  });
-}
-
-async function initAuth() {
-  if (!supabaseClient || !supabaseClient.auth) {
-    renderAuthUI();
-    return;
-  }
-
-  const { data: { session } } = await supabaseClient.auth.getSession();
-  currentUser = session?.user || null;
-  if (currentUser) {
-    await fetchOrCreateProfile(currentUser);
-  } else {
-    renderAuthUI();
-  }
-
-  supabaseClient.auth.onAuthStateChange(async (_event, sessionData) => {
-    currentUser = sessionData?.user || null;
-    if (currentUser) {
-      await fetchOrCreateProfile(currentUser);
-    } else {
-      currentProfile = null;
-      renderAuthUI();
-      renderListings();
-      renderExchanges();
-    }
-  });
-}
-
-if (authForm) {
-  authForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!supabaseClient) return;
-
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-    if (authStatus) authStatus.textContent = 'Connexion en cours...';
-
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) {
-      if (authStatus) authStatus.textContent = 'Erreur de connexion : ' + error.message;
-      return;
-    }
-
-    currentUser = data.user;
-    await fetchOrCreateProfile(currentUser);
-    authForm.classList.add('hidden');
-    authForm.reset();
-    if (authStatus) authStatus.textContent = '';
-  });
-}
-
-if (signupBtn) {
-  signupBtn.addEventListener('click', async () => {
-    if (!supabaseClient) return;
-
-    const fullName = document.getElementById('auth-name').value.trim();
-    const role = document.getElementById('auth-role').value;
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-
-    if (!email || !password) {
-      if (authStatus) authStatus.textContent = 'Renseignez votre e-mail et un mot de passe (6 caractères minimum).';
-      return;
-    }
-
-    if (authStatus) authStatus.textContent = 'Création du compte en cours...';
-    const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName, role } }
-    });
-
-    if (error) {
-      if (authStatus) authStatus.textContent = 'Erreur d’inscription : ' + error.message;
-      return;
-    }
-
-    if (data.user && data.session) {
-      currentUser = data.user;
-      await fetchOrCreateProfile(currentUser, fullName, role);
-      authForm.classList.add('hidden');
-      authForm.reset();
-      if (authStatus) authStatus.textContent = '';
-    } else {
-      if (authStatus) authStatus.textContent = 'Compte créé ! Vérifiez votre boîte mail si la confirmation par e-mail est activée, puis connectez-vous.';
-    }
-  });
-}
-
-if (logoutBtn) {
-  logoutBtn.addEventListener('click', async () => {
-    if (!supabaseClient) return;
-    await supabaseClient.auth.signOut();
-    currentUser = null;
-    currentProfile = null;
-    renderAuthUI();
-    renderListings();
-    renderExchanges();
-  });
-}
-
-// --- 4. CHARGEMENT ET AFFICHAGE DES CRÉNEAUX ---
-async function loadListings() {
-  if (!supabaseClient) {
-    listings = [...fallbackListings];
-    renderListings();
-    return;
-  }
-
-  const { data, error } = await supabaseClient
-    .from('listings')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (!error && data && data.length > 0) {
-    listings = data;
-  } else {
-    listings = [...fallbackListings];
-  }
-
-  renderListings();
-}
-
-const listingsGrid = document.getElementById('listings-grid');
-const filterRole = document.getElementById('filter-role');
-const filterCity = document.getElementById('filter-city');
-const filterMyListings = document.getElementById('filter-my-listings');
-
-function renderListings() {
-  if (!listingsGrid) return;
-  const roleValue = filterRole ? filterRole.value : 'all';
-  const cityValue = filterCity ? filterCity.value.trim().toLowerCase() : '';
-  const onlyMineListings = filterMyListings ? filterMyListings.checked : false;
-
-  const filtered = listings.filter(item => {
-    const matchRole = roleValue === 'all' || item.role === roleValue;
-    const matchCity = !cityValue || (item.city && item.city.toLowerCase().includes(cityValue));
-    const matchMine = !onlyMineListings || (currentUser && item.user_id === currentUser.id);
-    return matchRole && matchCity && matchMine;
-  });
-
-  if (filtered.length === 0) {
-    listingsGrid.innerHTML = `
-      <p style="color: var(--muted); grid-column: 1 / -1;">
-        Aucun créneau disponible ne correspond à ce filtre pour le moment.
-      </p>`;
-    return;
-  }
-
-  listingsGrid.innerHTML = filtered.map(item => {
-    const badgeClass = getRoleBadgeClass(item.role);
-    const badgeLabel = getRoleLabel(item.role);
-    const safeName = escapeHtml(item.name);
-    const safeJsName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
-    return `
-      <article class="card">
-        <div class="card-meta">
-          <span class="badge ${badgeClass}">${badgeLabel}</span>
-          <span class="card-location">${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
+  <main class="container">
+    <!-- BANDEAU COMPTE UTILISATEUR -->
+    <section class="account-bar no-print" style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
+      <div id="auth-logged-out" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <strong>Compte DaliDash</strong>
+          <span style="color: var(--muted); font-size: 0.9rem; margin-left: 6px;">Connectez-vous pour publier et suivre vos rencontres sous votre identité.</span>
         </div>
-        <h3>${safeName} — ${escapeHtml(item.specialty)}</h3>
-        <p class="card-desc">${escapeHtml(item.bio)}</p>
-        <div class="card-footer">
-          <span class="card-topic">Sujet : ${escapeHtml(item.topic)}</span>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            ${currentUser && item.user_id === currentUser.id
-              ? `<button type="button" class="btn-outline" onclick="deleteListing(${item.id})">Clôturer</button>`
-              : ''}
-            <button type="button" class="btn-outline" onclick="openConnectModal('${safeJsName}')">
-              Proposer un échange
-            </button>
+        <button type="button" class="btn-outline" id="btn-toggle-auth-form">Connexion / Inscription</button>
+      </div>
+
+      <div id="auth-logged-in" class="hidden" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <span class="badge badge-expert" id="user-display-role">Membre</span>
+          <strong id="user-display-name" style="margin-left: 8px;"></strong>
+          <span id="user-display-meta" style="color: var(--muted); font-size: 0.88rem; margin-left: 6px;"></span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn-outline" id="btn-toggle-profile-edit">Modifier mon profil</button>
+          <button type="button" class="btn-outline" id="btn-logout">Se déconnecter</button>
+        </div>
+      </div>
+
+      <form id="profile-edit-form" class="hidden" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prof-city">Ma ville principale</label>
+            <input type="text" id="prof-city" placeholder="Ex. Douala, Yaoundé, Kribi..." />
+          </div>
+          <div class="form-group">
+            <label for="prof-specialty">Ma spécialité ou activité</label>
+            <input type="text" id="prof-specialty" placeholder="Ex. Logistique, Design produit, Transformation agro..." />
           </div>
         </div>
-      </article>
-    `;
-  }).join('');
-}
-
-if (filterRole) filterRole.addEventListener('change', renderListings);
-if (filterCity) filterCity.addEventListener('input', renderListings);
-if (filterMyListings) filterMyListings.addEventListener('change', renderListings);
-
-// --- 5. PUBLICATION ET CLÔTURE D'UN CRÉNEAU ---
-const publishForm = document.getElementById('publish-form');
-
-if (publishForm) {
-  publishForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const newEntry = {
-      role: document.getElementById('pub-role').value,
-      name: document.getElementById('pub-name').value.trim(),
-      specialty: document.getElementById('pub-specialty').value.trim(),
-      city: document.getElementById('pub-city').value.trim(),
-      dates: document.getElementById('pub-dates').value.trim(),
-      topic: document.getElementById('pub-specialty').value.trim(),
-      bio: document.getElementById('pub-bio').value.trim(),
-      user_id: currentUser ? currentUser.id : null
-    };
-
-    if (supabaseClient) {
-      const { error } = await supabaseClient.from('listings').insert([newEntry]);
-      if (error) {
-        alert("Erreur lors de l'enregistrement : " + error.message);
-        return;
-      }
-      await loadListings();
-    } else {
-      listings.unshift({ id: Date.now(), ...newEntry });
-      renderListings();
-    }
-
-    publishForm.reset();
-    applyProfileToForm();
-    switchView('explore');
-  });
-}
-
-window.deleteListing = async function(listingId) {
-  if (!confirm('Retirer ce créneau des rencontres ouvertes ?')) return;
-  if (supabaseClient) {
-    const { error } = await supabaseClient
-      .from('listings')
-      .delete()
-      .eq('id', listingId);
-    if (error) {
-      alert('Impossible de retirer ce créneau : ' + error.message);
-      return;
-    }
-  }
-  listings = listings.filter(item => item.id !== listingId);
-  renderListings();
-};
-
-// --- 6. MES ÉCHANGES (INVITATIONS + STATUTS + MESSAGERIE DE PRÉPARATION) ---
-const exchangesList = document.getElementById('exchanges-list');
-const refreshExchangesBtn = document.getElementById('btn-refresh-exchanges');
-const filterExchangeStatus = document.getElementById('filter-exchange-status');
-const filterMyExchanges = document.getElementById('filter-my-exchanges');
-const threadPanel = document.getElementById('exchange-thread-panel');
-const threadTitle = document.getElementById('thread-title');
-const threadSubtitle = document.getElementById('thread-subtitle');
-const threadMessagesEl = document.getElementById('thread-messages');
-const threadMessageForm = document.getElementById('thread-message-form');
-const closeThreadBtn = document.getElementById('btn-close-thread');
-
-function renderExchanges() {
-  const badgeEl = document.getElementById('exchanges-badge');
-  if (badgeEl) {
-    const pendingCount = exchanges.filter(inv => (inv.status || 'en_attente') === 'en_attente').length;
-    badgeEl.textContent = String(pendingCount);
-    badgeEl.classList.toggle('hidden', pendingCount === 0);
-  }
-
-  if (!exchangesList) return;
-  const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
-  const onlyMineExchanges = filterMyExchanges ? filterMyExchanges.checked : false;
-  const myLabels = [currentProfile?.full_name, currentUser?.email]
-    .filter(Boolean)
-    .map(v => v.trim().toLowerCase());
-
-  const visibleExchanges = exchanges.filter(inv => {
-    const st = inv.status || 'en_attente';
-    const matchStatus = statusFilter === 'all' || st === statusFilter;
-    const isMine = !currentUser
-      ? false
-      : (inv.sender_user_id === currentUser.id) ||
-        myLabels.some(lbl =>
-          (inv.target_name && inv.target_name.toLowerCase().includes(lbl)) ||
-          (inv.sender_contact && inv.sender_contact.toLowerCase().includes(lbl))
-        );
-    const matchMine = !onlyMineExchanges || isMine;
-    return matchStatus && matchMine;
-  });
-
-  if (visibleExchanges.length === 0) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
-    return;
-  }
-
-  exchangesList.innerHTML = visibleExchanges.map(inv => {
-    const st = inv.status || 'en_attente';
-    const safeJsTarget = String(inv.target_name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    return `
-      <article class="card">
-        <div class="card-meta">
-          <span class="badge badge-expert">${escapeHtml(getExchangeStatusLabel(st))}</span>
-          <span class="card-location">Pour : ${escapeHtml(inv.target_name || 'Profil')}</span>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="submit" class="btn-primary">Enregistrer mon profil</button>
+          <span id="profile-save-status" style="font-size: 0.88rem; color: var(--muted);"></span>
         </div>
-        <h3>De : ${escapeHtml(inv.sender_contact || 'Contact')}</h3>
-        <p class="card-desc">${escapeHtml(inv.message || '')}</p>
-        <div class="card-footer">
-          <select aria-label="Statut de l'échange" onchange="updateExchangeStatus(${inv.id}, this.value)">
-            <option value="en_attente" ${st === 'en_attente' ? 'selected' : ''}>En attente</option>
-            <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
-            <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
+      </form>
+
+      <form id="auth-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="auth-name">Nom complet ou entreprise (pour inscription)</label>
+            <input type="text" id="auth-name" placeholder="Ex. Hélène M. ou Maison Nyambe" />
+          </div>
+          <div class="form-group">
+            <label for="auth-role">Votre statut</label>
+            <select id="auth-role">
+              <option value="talent_local">Talent local disponible</option>
+              <option value="specialiste">Spécialiste de passage</option>
+              <option value="entreprise">Entreprise / Projet local</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="auth-email">Adresse e-mail</label>
+            <input type="email" id="auth-email" placeholder="vous@exemple.com" required />
+          </div>
+          <div class="form-group">
+            <label for="auth-password">Mot de passe</label>
+            <input type="password" id="auth-password" placeholder="Minimum 6 caractères" required />
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <button type="submit" class="btn-primary" id="btn-login">Se connecter</button>
+          <button type="button" class="btn-outline" id="btn-signup">Créer un compte</button>
+          <span id="auth-status" style="font-size: 0.88rem; color: var(--muted);"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- MANIFESTE COURT -->
+    <section class="hero no-print">
+      <p class="eyebrow">Zéro notation · Zéro algorithme de foule</p>
+      <h2>La valeur d’un échange se prouve sur le terrain, pas par le nombre d’avis.</h2>
+      <p class="hero-sub">
+        DaliDash relie des professionnels de passage, des talents locaux et des entreprises autour d’un temps d’échange réel. À la fin, chacun repart avec le <strong>Carnet Croisé</strong> : le témoignage réciproque et vérifiable de ce qu’ils se sont apporté.
+      </p>
+    </section>
+
+    <!-- VUE 1 : EXPLORER LES CRÉNEAUX -->
+    <section id="view-explore" class="view active no-print">
+      <div class="section-head">
+        <h2>Créneaux &amp; disponibilités réelles</h2>
+        <div class="filter-bar">
+          <select id="filter-role">
+            <option value="all">Tous les profils</option>
+            <option value="specialiste">Spécialistes de passage</option>
+            <option value="talent_local">Talents locaux disponibles</option>
+            <option value="entreprise">Entreprises locales</option>
           </select>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn-outline" onclick="openExchangeThread(${inv.id})">
-              Discuter / Caler RDV
-            </button>
-            <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
-              Rédiger un Carnet
-            </button>
+          <input type="text" id="filter-city" placeholder="Filtrer par ville (ex. Douala)..." />
+          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
+            <input type="checkbox" id="filter-my-listings" />
+            <span>Mes créneaux uniquement</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="listings-grid" class="cards-grid">
+        <!-- Généré dynamiquement par app.js -->
+      </div>
+    </section>
+
+    <!-- VUE 2 : PUBLIER UN CRÉNEAU -->
+    <section id="view-publish" class="view no-print">
+      <div class="form-card">
+        <h2>Annoncer une disponibilité ou ouvrir une porte</h2>
+        <p class="form-intro">
+          Pas de CV à téléverser : indiquez simplement qui vous êtes, où vous êtes et le type d’échange concret que vous souhaitez vivre.
+        </p>
+
+        <form id="publish-form">
+          <div class="form-group">
+            <label for="pub-role">Vous êtes</label>
+            <select id="pub-role" required>
+              <option value="specialiste">Un spécialiste / intervenant de passage</option>
+              <option value="talent_local">Un talent local disponible</option>
+              <option value="entreprise">Une entreprise / un projet local qui ouvre sa porte</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pub-name">Votre nom ou nom de l'entreprise</label>
+              <input type="text" id="pub-name" placeholder="Ex. Dr. Salifou B. ou Atelier Kora" required />
+            </div>
+            <div class="form-group">
+              <label for="pub-specialty">Domaine / Spécialité</label>
+              <input type="text" id="pub-specialty" placeholder="Ex. Logistique agroalimentaire, Design produit..." required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pub-city">Ville de rencontre</label>
+              <input type="text" id="pub-city" placeholder="Ex. Douala, Yaoundé, Kribi..." required />
+            </div>
+            <div class="form-group">
+              <label for="pub-dates">Période de disponibilité</label>
+              <input type="text" id="pub-dates" placeholder="Ex. Du 14 au 18 mai · Après-midis" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pub-bio">Ce que vous proposez de partager sur le terrain</label>
+            <textarea id="pub-bio" rows="4" placeholder="Décrivez en quelques phrases l'échange souhaité (atelier, retour d'expérience, visite de site, conseil ciblé...)" required></textarea>
+          </div>
+
+          <button type="submit" class="btn-primary">Publier ce créneau sur DaliDash</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VUE 2B : MES ÉCHANGES (INVITATIONS + MESSAGERIE DE PRÉPARATION) -->
+    <section id="view-exchanges" class="view no-print">
+      <div class="section-head">
+        <h2>Mes Échanges &amp; Propositions</h2>
+        <div class="filter-bar">
+          <select id="filter-exchange-status">
+            <option value="all">Tous les statuts</option>
+            <option value="en_attente">En attente</option>
+            <option value="convenu">Échange convenu</option>
+            <option value="effectue">Rencontre effectuée</option>
+          </select>
+          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
+            <input type="checkbox" id="filter-my-exchanges" />
+            <span>Mes échanges uniquement</span>
+          </label>
+          <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+        </div>
+      </div>
+
+      <div id="exchanges-list" class="cards-grid">
+        <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
+      </div>
+
+      <!-- Fil de messagerie pour préparer le rendez-vous -->
+      <div id="exchange-thread-panel" class="form-card hidden" style="margin-top: 28px; max-width: 100%;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <h3 id="thread-title">Préparer le rendez-vous</h3>
+            <p id="thread-subtitle" class="form-intro" style="margin: 4px 0 0 0;"></p>
+          </div>
+          <button type="button" class="btn-outline" id="btn-close-thread">Fermer la discussion</button>
+        </div>
+
+        <div id="thread-messages" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; padding: 12px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
+          <p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>
+        </div>
+
+        <form id="thread-message-form">
+          <div class="form-group">
+            <label for="thread-sender">Votre nom ou signature</label>
+            <input type="text" id="thread-sender" placeholder="Ex. Vincent O. ou Maison Nyambe" required />
+          </div>
+          <div class="form-group">
+            <label for="thread-body">Message pour caler le cadre, le lieu ou l'heure</label>
+            <textarea id="thread-body" rows="3" placeholder="Ex. On se retrouve jeudi à 10h à Bastos ou à l'atelier pour faire le point sur les flux ?" required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Envoyer le message</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VUE 3 : LE CARNET CROISÉ -->
+    <section id="view-carnet" class="view">
+      <div class="carnet-toolbar no-print">
+        <div>
+          <h2>Le Carnet Croisé</h2>
+          <p>Preuve vivante d’une rencontre professionnelle réelle — sans note chiffrée.</p>
+        </div>
+        <div class="carnet-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <input type="text" id="carnet-search" placeholder="Rechercher (ville, nom, réf.)..." aria-label="Rechercher un Carnet Croisé" />
+          <select id="carnet-selector" aria-label="Choisir un Carnet Croisé"></select>
+          <button type="button" class="btn-outline" id="btn-toggle-carnet-form">+ Rédiger un Carnet</button>
+          <button type="button" class="btn-outline" id="btn-edit-carnet">Modifier</button>
+          <button type="button" class="btn-outline" id="btn-copy-link">Copier le lien</button>
+          <button type="button" class="btn-primary" onclick="window.print()">Exporter / Imprimer (A4)</button>
+        </div>
+      </div>
+
+      <!-- Accès / complétion d'un Carnet par code de jonction -->
+      <div class="form-card no-print" style="margin-bottom: 20px; max-width: 100%; padding: 16px 20px;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <strong style="font-size: 0.98rem;">Vérifier ou rejoindre un Carnet par code de jonction</strong>
+            <p class="form-intro" style="margin: 2px 0 0 0; font-size: 0.86rem;">
+              Saisissez le code partagé entre les deux parties pour ouvrir la fiche correspondante et apposer votre validation croisée.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <input type="text" id="junction-lookup-input" placeholder="Ex. DDJ-261203-4829-7" style="max-width: 220px;" />
+            <button type="button" class="btn-outline" id="btn-lookup-junction">Ouvrir par code</button>
           </div>
         </div>
+        <p id="junction-lookup-status" style="margin: 8px 0 0 0; font-size: 0.85rem; color: var(--muted);"></p>
+      </div>
+
+      <!-- Formulaire pour créer ou modifier un Carnet Croisé -->
+      <div id="carnet-creator" class="form-card hidden no-print" style="margin-bottom: 28px; max-width: 100%;">
+        <h3 id="carnet-form-title">Consigner une rencontre réelle (Carnet Croisé)</h3>
+        <p class="form-intro">Renseignez les deux parties de la rencontre et leurs regards réciproques.</p>
+        <form id="carnet-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-city">Ville de la rencontre</label>
+              <input type="text" id="c-city" placeholder="Ex. Douala" required />
+            </div>
+            <div class="form-group">
+              <label for="c-period">Période</label>
+              <input type="text" id="c-period" placeholder="Ex. Mai 2026" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-spec-name">Nom du spécialiste / talent</label>
+              <input type="text" id="c-spec-name" placeholder="Ex. Hélène M." required />
+            </div>
+            <div class="form-group">
+              <label for="c-spec-role">Domaine / Spécialité</label>
+              <input type="text" id="c-spec-role" placeholder="Ex. Stratégie Commerciale" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="c-comp-name">Nom de l'entreprise / projet</label>
+              <input type="text" id="c-comp-name" placeholder="Ex. Maison Nyambe" required />
+            </div>
+            <div class="form-group">
+              <label for="c-comp-act">Secteur &amp; localisation</label>
+              <input type="text" id="c-comp-act" placeholder="Ex. Artisanat &amp; Mobilier · Douala" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="c-context">Cadre concret de l'échange</label>
+            <textarea id="c-context" rows="2" placeholder="Ex. Échange de 2 demi-journées autour de la distribution locale." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="c-junction-code">Code de mise en jonction (optionnel)</label>
+            <input type="text" id="c-junction-code" placeholder="Ex. DDJ-261203-4829-7 (ou laissez vide pour en générer un)" />
+          </div>
+
+          <div class="form-group">
+            <label for="c-spec-review">Regard du spécialiste / talent sur l'entreprise</label>
+            <textarea id="c-spec-review" rows="3" placeholder="Ce qui a marqué la qualité de l'accueil, la clarté du projet et l'échange..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="c-comp-review">Regard de l'entreprise sur le spécialiste / talent</label>
+            <textarea id="c-comp-review" rows="3" placeholder="Ce que la présence et le regard extérieur ont concrètement apporté..." required></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                <input type="checkbox" id="c-spec-validated" checked />
+                <span>Regard du spécialiste / talent validé</span>
+              </label>
+            </div>
+            <div class="form-group">
+              <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                <input type="checkbox" id="c-comp-validated" checked />
+                <span>Regard de l'entreprise / projet validé</span>
+              </label>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary" id="btn-submit-carnet">Enregistrer et générer le Carnet Croisé</button>
+            <button type="button" class="btn-outline" id="btn-cancel-carnet">Annuler</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- DOCUMENT OFFICIEL CARNET CROISÉ -->
+      <article class="carnet-sheet" id="carnet-document">
+        <div class="sheet-header">
+          <div class="sheet-brand">
+            <span class="sheet-logo">DaliDash</span>
+            <span class="sheet-badge">Carnet Croisé · Rencontre Vérifiée</span>
+          </div>
+          <div class="sheet-meta">
+            <p>Réf. <strong id="doc-ref">#DD-2026-001</strong></p>
+            <p id="doc-meta">Douala · Novembre 2026</p>
+          </div>
+        </div>
+
+        <div class="sheet-parties">
+          <div class="party-box">
+            <span class="party-tag">Intervenant / Talent</span>
+            <h3 id="doc-spec-name">Hélène M.</h3>
+            <p id="doc-spec-role">Stratégie Commerciale &amp; Distribution</p>
+          </div>
+
+          <div class="exchange-arrow">⇄</div>
+
+          <div class="party-box">
+            <span class="party-tag">Entreprise / Structure</span>
+            <h3 id="doc-comp-name">Maison Nyambe</h3>
+            <p id="doc-comp-act">Artisanat &amp; Mobilier contemporain · Douala</p>
+          </div>
+        </div>
+
+        <div class="sheet-context">
+          <h4>Cadre concret de l’échange</h4>
+          <p id="doc-context">
+            Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.
+          </p>
+        </div>
+
+        <div class="sheet-mirrors">
+          <div class="mirror-card">
+            <div class="mirror-head">
+              <strong id="doc-m1-author">Regard de Hélène M.</strong>
+              <span id="doc-m1-target">sur Maison Nyambe</span>
+            </div>
+            <p class="mirror-quote" id="doc-m1-quote">
+              « Une équipe d’une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète. »
+            </p>
+            <div class="mirror-sign" id="doc-m1-sign">Témoignage signé · Échange réel confirmé</div>
+          </div>
+
+          <div class="mirror-card">
+            <div class="mirror-head">
+              <strong id="doc-m2-author">Regard de Maison Nyambe</strong>
+              <span id="doc-m2-target">sur Hélène M.</span>
+            </div>
+            <p class="mirror-quote" id="doc-m2-quote">
+              « Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d’éclaircir nos priorités en quelques heures d’échange. »
+            </p>
+            <div class="mirror-sign" id="doc-m2-sign">Témoignage signé · Échange réel confirmé</div>
+          </div>
+        </div>
+
+        <div class="sheet-footer">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <span id="doc-junction-code" style="font-size: 0.85rem; color: var(--muted);">Code de jonction : —</span>
+            <button type="button" class="btn-outline" id="btn-like-carnet">
+              Apprécier ce Carnet (<span id="doc-likes-count">0</span>)
+            </button>
+          </div>
+          <p>Document généré sur DaliDash · Aucune note chiffrée, uniquement le récit réciproque d’une rencontre réelle.</p>
+          <p id="carnet-reciprocity-status" style="margin-top: 6px; font-weight: 500;"></p>
+        </div>
       </article>
-    `;
-  }).join('');
-}
 
-async function loadThreadMessages(invitationId) {
-  if (!threadMessagesEl) return;
-  const inv = exchanges.find(item => item.id === invitationId);
-
-  const initialNote = inv && inv.message
-    ? `
-      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
-          <strong>${escapeHtml(inv.sender_contact || 'Initiateur')}</strong> · Proposition initiale
+      <!-- Compléter ou valider le regard de l'autre partie -->
+      <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <h3>Réponse croisée / Validation de ce Carnet</h3>
+            <p class="form-intro" style="margin-bottom: 0;">L'autre partie de la rencontre peut compléter ou valider son propre regard ci-dessous.</p>
+          </div>
+          <button type="button" class="btn-outline" id="btn-toggle-counterpart">Compléter / Valider mon regard</button>
         </div>
-        <div style="font-size: 0.9rem;">${escapeHtml(inv.message)}</div>
+
+        <form id="counterpart-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+          <div class="form-group">
+            <label for="cp-side">Je complète le regard de</label>
+            <select id="cp-side">
+              <option value="company">L'entreprise / structure locale</option>
+              <option value="specialist">Le spécialiste / talent</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cp-quote">Votre témoignage réciproque</label>
+            <textarea id="cp-quote" rows="3" placeholder="Rédigez ou validez votre retour sur cette rencontre..." required></textarea>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary">Valider et signer mon regard</button>
+            <span id="cp-save-status" style="font-size: 0.88rem; color: var(--muted);"></span>
+          </div>
+        </form>
       </div>
-    `
-    : '';
 
-  if (!supabaseClient) {
-    threadMessagesEl.innerHTML = initialNote || `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour charger les messages.</p>`;
-    return;
-  }
+      <!-- Commentaires de la communauté sur ce Carnet Croisé -->
+      <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
+        <h3>Échanges &amp; commentaires autour de ce Carnet</h3>
+        <p class="form-intro">Les membres peuvent laisser un retour ou une question constructive sur cette rencontre.</p>
 
-  const { data, error } = await supabaseClient
-    .from('exchange_messages')
-    .select('*')
-    .eq('invitation_id', invitationId)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    threadMessagesEl.innerHTML = initialNote + `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement messages : ${escapeHtml(error.message)}</p>`;
-    return;
-  }
-
-  const repliesHtml = (data || []).map(msg => {
-    const dateLabel = msg.created_at
-      ? new Date(msg.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
-      : '';
-    return `
-      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
-          <strong>${escapeHtml(msg.sender_name || 'Participant')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
+        <div id="carnet-comments-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>
         </div>
-        <div style="font-size: 0.9rem;">${escapeHtml(msg.body || '')}</div>
+
+        <form id="carnet-comment-form">
+          <div class="form-group">
+            <label for="cc-author">Votre nom ou structure</label>
+            <input type="text" id="cc-author" placeholder="Ex. Marc-Antoine K. ou Atelier Kora" required />
+          </div>
+          <div class="form-group">
+            <label for="cc-body">Votre commentaire</label>
+            <textarea id="cc-body" rows="2" placeholder="Partagez un mot sur ce retour d'expérience..." required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Publier le commentaire</button>
+        </form>
       </div>
-    `;
-  }).join('');
-
-  threadMessagesEl.innerHTML = (initialNote + repliesHtml) || `<p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>`;
-  threadMessagesEl.scrollTop = threadMessagesEl.scrollHeight;
-}
-
-window.openExchangeThread = async function(invitationId) {
-  activeExchangeId = invitationId;
-  const inv = exchanges.find(item => item.id === invitationId);
-  if (!threadPanel || !inv) return;
-
-  if (threadTitle) threadTitle.textContent = `Préparer l'échange avec ${inv.target_name || 'ce profil'}`;
-  if (threadSubtitle) threadSubtitle.textContent = `Initié par ${inv.sender_contact || 'un membre'} — Calez ici le lieu, l'horaire et les sujets du rendez-vous.`;
-
-  const senderInput = document.getElementById('thread-sender');
-  if (senderInput && currentProfile?.full_name) {
-    senderInput.value = currentProfile.full_name;
-  }
-
-  threadPanel.classList.remove('hidden');
-  await loadThreadMessages(invitationId);
-  threadPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-};
-
-if (closeThreadBtn && threadPanel) {
-  closeThreadBtn.addEventListener('click', () => {
-    activeExchangeId = null;
-    threadPanel.classList.add('hidden');
-  });
-}
-
-if (threadMessageForm) {
-  threadMessageForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!activeExchangeId) return;
-
-    const senderInput = document.getElementById('thread-sender');
-    const bodyInput = document.getElementById('thread-body');
-    const senderName = senderInput ? senderInput.value.trim() : '';
-    const bodyText = bodyInput ? bodyInput.value.trim() : '';
-
-    if (!senderName || !bodyText) return;
-
-    if (supabaseClient) {
-      const { error } = await supabaseClient.from('exchange_messages').insert([
-        {
-          invitation_id: activeExchangeId,
-          sender_name: senderName,
-          sender_user_id: currentUser ? currentUser.id : null,
-          body: bodyText
-        }
-      ]);
-
-      if (error) {
-        alert("Erreur lors de l'envoi du message : " + error.message);
-        return;
-      }
-    }
-
-    if (bodyInput) bodyInput.value = '';
-    await loadThreadMessages(activeExchangeId);
-  });
-}
-
-window.updateExchangeStatus = async function(id, nextStatus) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient
-    .from('invitations')
-    .update({ status: nextStatus })
-    .eq('id', id);
-
-  if (error) {
-    alert('Impossible de mettre à jour le statut : ' + error.message);
-    return;
-  }
-
-  exchanges = exchanges.map(item => item.id === id ? { ...item, status: nextStatus } : item);
-  renderExchanges();
-};
-
-window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
-  editingCarnetRef = null;
-  linkedExchangeId = exchangeId;
-  switchView('carnet');
-  if (carnetCreator && carnetForm) {
-    carnetForm.reset();
-    const formTitle = document.getElementById('carnet-form-title');
-    const submitBtn = document.getElementById('btn-submit-carnet');
-    if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
-  }
-  const compInput = document.getElementById('c-comp-name');
-  if (compInput && partnerName) {
-    compInput.value = partnerName;
-  }
-  const specInput = document.getElementById('c-spec-name');
-  if (specInput && currentProfile?.full_name) {
-    specInput.value = currentProfile.full_name;
-  }
-  const cityInput = document.getElementById('c-city');
-  if (cityInput && currentProfile?.city) {
-    cityInput.value = currentProfile.city;
-  }
-  const juncInput = document.getElementById('c-junction-code');
-  if (juncInput) {
-    juncInput.value = generateObjectiveJunctionCode(exchangeId);
-  }
-  const specVal = document.getElementById('c-spec-validated');
-  const compVal = document.getElementById('c-comp-validated');
-  if (specVal) specVal.checked = true;
-  if (compVal) compVal.checked = false;
-  if (carnetCreator) carnetCreator.classList.remove('hidden');
-};
-
-async function loadExchanges() {
-  if (!supabaseClient) {
-    if (exchangesList) {
-      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
-    }
-    return;
-  }
-
-  const { data, error } = await supabaseClient
-    .from('invitations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    if (exchangesList) {
-      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
-    }
-    return;
-  }
-
-  exchanges = data || [];
-  renderExchanges();
-}
-
-if (refreshExchangesBtn) {
-  refreshExchangesBtn.addEventListener('click', loadExchanges);
-}
-
-if (filterExchangeStatus) {
-  filterExchangeStatus.addEventListener('change', renderExchanges);
-}
-
-if (filterMyExchanges) {
-  filterMyExchanges.addEventListener('change', renderExchanges);
-}
-
-// --- 7. GESTION COMPLÈTE DES CARNETS CROISÉS ---
-const carnetSelector = document.getElementById('carnet-selector');
-const carnetSearch = document.getElementById('carnet-search');
-const carnetCreator = document.getElementById('carnet-creator');
-const toggleCarnetFormBtn = document.getElementById('btn-toggle-carnet-form');
-const editCarnetBtn = document.getElementById('btn-edit-carnet');
-const cancelCarnetBtn = document.getElementById('btn-cancel-carnet');
-const carnetForm = document.getElementById('carnet-form');
-const reciprocityStatusEl = document.getElementById('carnet-reciprocity-status');
-const toggleCounterpartBtn = document.getElementById('btn-toggle-counterpart');
-const counterpartForm = document.getElementById('counterpart-form');
-const cpSaveStatus = document.getElementById('cp-save-status');
-
-function renderCarnetSheet(carnet) {
-  if (!carnet) return;
-  currentCarnet = carnet;
-  document.getElementById('doc-ref').textContent = `#${carnet.ref_code}`;
-  document.getElementById('doc-meta').textContent = `${carnet.city} · ${carnet.period}`;
-  document.getElementById('doc-spec-name').textContent = carnet.specialist_name;
-  document.getElementById('doc-spec-role').textContent = carnet.specialist_role;
-  document.getElementById('doc-comp-name').textContent = carnet.company_name;
-  document.getElementById('doc-comp-act').textContent = carnet.company_activity;
-  document.getElementById('doc-context').textContent = carnet.context_summary;
-
-  const juncEl = document.getElementById('doc-junction-code');
-  if (juncEl) {
-    juncEl.textContent = carnet.junction_code
-      ? `Code de jonction : ${carnet.junction_code}`
-      : 'Code de jonction : —';
-  }
-
-  const likesCountEl = document.getElementById('doc-likes-count');
-  const likeBtnEl = document.getElementById('btn-like-carnet');
-  const currentLikes = Number(carnet.likes_count || 0);
-  if (likesCountEl) likesCountEl.textContent = String(currentLikes);
-  if (likeBtnEl) {
-    const alreadyLiked = localStorage.getItem(`dd_liked_${carnet.ref_code}`) === '1';
-    likeBtnEl.disabled = alreadyLiked;
-    likeBtnEl.textContent = alreadyLiked
-      ? `Carnet apprécié (${currentLikes})`
-      : `Apprécier ce Carnet (${currentLikes})`;
-  }
-
-  const specValid = carnet.specialist_validated !== false;
-  const compValid = carnet.company_validated !== false;
-
-  document.getElementById('doc-m1-author').textContent = `Regard de ${carnet.specialist_name}`;
-  document.getElementById('doc-m1-target').textContent = `sur ${carnet.company_name}`;
-  document.getElementById('doc-m1-quote').textContent = `« ${carnet.specialist_review} »`;
-  const m1Sign = document.getElementById('doc-m1-sign');
-  if (m1Sign) {
-    m1Sign.textContent = specValid
-      ? 'Témoignage signé · Échange réel confirmé'
-      : 'En attente de validation du spécialiste / talent';
-  }
-
-  document.getElementById('doc-m2-author').textContent = `Regard de ${carnet.company_name}`;
-  document.getElementById('doc-m2-target').textContent = `sur ${carnet.specialist_name}`;
-  document.getElementById('doc-m2-quote').textContent = `« ${carnet.company_review} »`;
-  const m2Sign = document.getElementById('doc-m2-sign');
-  if (m2Sign) {
-    m2Sign.textContent = compValid
-      ? 'Témoignage signé · Échange réel confirmé'
-      : 'En attente de validation de l’entreprise / projet';
-  }
-
-  if (reciprocityStatusEl) {
-    if (specValid && compValid) {
-      reciprocityStatusEl.textContent = 'Réciprocité complète : les deux regards sont consignés et validés.';
-    } else if (!compValid) {
-      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.company_name} sur ${carnet.specialist_name}.`;
-    } else {
-      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.specialist_name} sur ${carnet.company_name}.`;
-    }
-  }
-
-  loadCarnetComments(carnet.ref_code);
-}
-
-function populateCarnetSelector() {
-  if (!carnetSelector) return;
-  const query = (carnetSearch ? carnetSearch.value : '').trim().toLowerCase();
-  const filtered = carnets.filter(c => {
-    if (!query) return true;
-    const haystack = [
-      c.ref_code,
-      c.junction_code || '',
-      c.city,
-      c.period,
-      c.specialist_name,
-      c.company_name
-    ].join(' ').toLowerCase();
-    return haystack.includes(query);
-  });
-
-  const listToRender = filtered.length > 0 ? filtered : [currentCarnet];
-  carnetSelector.innerHTML = listToRender.map(c => `
-    <option value="${escapeHtml(c.ref_code)}">
-      #${escapeHtml(c.ref_code)} · ${escapeHtml(c.specialist_name)} ⇄ ${escapeHtml(c.company_name)} (${escapeHtml(c.city)})
-    </option>
-  `).join('');
-
-  if (listToRender.some(c => c.ref_code === currentCarnet.ref_code)) {
-    carnetSelector.value = currentCarnet.ref_code;
-  } else {
-    renderCarnetSheet(listToRender[0]);
-    carnetSelector.value = listToRender[0].ref_code;
-  }
-}
-
-async function loadCarnets() {
-  if (supabaseClient) {
-    const { data, error } = await supabaseClient
-      .from('carnets')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      carnets = [...data, demoCarnet];
-    } else {
-      carnets = [demoCarnet];
-    }
-  }
-
-  const params = new URLSearchParams(window.location.search);
-  const requestedRef = params.get('carnet');
-
-  if (requestedRef) {
-    const found = carnets.find(c => c.ref_code === requestedRef);
-    if (found) {
-      currentCarnet = found;
-      switchView('carnet');
-    }
-  } else {
-    currentCarnet = carnets[0];
-  }
-
-  populateCarnetSelector();
-  renderCarnetSheet(currentCarnet);
-}
-
-if (carnetSelector) {
-  carnetSelector.addEventListener('change', () => {
-    const chosen = carnets.find(c => c.ref_code === carnetSelector.value);
-    if (chosen) {
-      renderCarnetSheet(chosen);
-    }
-  });
-}
-
-if (carnetSearch) {
-  carnetSearch.addEventListener('input', populateCarnetSelector);
-}
-
-if (toggleCarnetFormBtn && carnetCreator && carnetForm) {
-  toggleCarnetFormBtn.addEventListener('click', () => {
-    editingCarnetRef = null;
-    linkedExchangeId = null;
-    carnetForm.reset();
-    const juncInput = document.getElementById('c-junction-code');
-    if (juncInput) juncInput.value = generateObjectiveJunctionCode();
-    const specVal = document.getElementById('c-spec-validated');
-    const compVal = document.getElementById('c-comp-validated');
-    if (specVal) specVal.checked = true;
-    if (compVal) compVal.checked = true;
-    const formTitle = document.getElementById('carnet-form-title');
-    const submitBtn = document.getElementById('btn-submit-carnet');
-    if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
-    carnetCreator.classList.toggle('hidden');
-  });
-}
-
-if (editCarnetBtn && carnetCreator) {
-  editCarnetBtn.addEventListener('click', () => {
-    editingCarnetRef = currentCarnet.ref_code;
-    const formTitle = document.getElementById('carnet-form-title');
-    const submitBtn = document.getElementById('btn-submit-carnet');
-    if (formTitle) formTitle.textContent = `Modifier le Carnet #${currentCarnet.ref_code}`;
-    if (submitBtn) submitBtn.textContent = 'Enregistrer les modifications';
-    document.getElementById('c-city').value = currentCarnet.city || '';
-    document.getElementById('c-period').value = currentCarnet.period || '';
-    document.getElementById('c-spec-name').value = currentCarnet.specialist_name || '';
-    document.getElementById('c-spec-role').value = currentCarnet.specialist_role || '';
-    document.getElementById('c-comp-name').value = currentCarnet.company_name || '';
-    document.getElementById('c-comp-act').value = currentCarnet.company_activity || '';
-    document.getElementById('c-context').value = currentCarnet.context_summary || '';
-    const juncInput = document.getElementById('c-junction-code');
-    if (juncInput) juncInput.value = currentCarnet.junction_code || '';
-    document.getElementById('c-spec-review').value = currentCarnet.specialist_review || '';
-    document.getElementById('c-comp-review').value = currentCarnet.company_review || '';
-    const specVal = document.getElementById('c-spec-validated');
-    const compVal = document.getElementById('c-comp-validated');
-    if (specVal) specVal.checked = currentCarnet.specialist_validated !== false;
-    if (compVal) compVal.checked = currentCarnet.company_validated !== false;
-    carnetCreator.classList.remove('hidden');
-  });
-}
-
-if (cancelCarnetBtn && carnetCreator) {
-  cancelCarnetBtn.addEventListener('click', () => {
-    editingCarnetRef = null;
-    linkedExchangeId = null;
-    carnetCreator.classList.add('hidden');
-  });
-}
-
-if (carnetForm) {
-  carnetForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const specVal = document.getElementById('c-spec-validated');
-    const compVal = document.getElementById('c-comp-validated');
-    const rawJunction = document.getElementById('c-junction-code')?.value.trim().toUpperCase() || '';
-    const nowIso = new Date().toISOString();
-    const specChecked = specVal ? specVal.checked : true;
-    const compChecked = compVal ? compVal.checked : true;
-
-    const payload = {
-      city: document.getElementById('c-city').value.trim(),
-      period: document.getElementById('c-period').value.trim(),
-      specialist_name: document.getElementById('c-spec-name').value.trim(),
-      specialist_role: document.getElementById('c-spec-role').value.trim(),
-      company_name: document.getElementById('c-comp-name').value.trim(),
-      company_activity: document.getElementById('c-comp-act').value.trim(),
-      context_summary: document.getElementById('c-context').value.trim(),
-      junction_code: rawJunction || currentCarnet?.junction_code || generateObjectiveJunctionCode(linkedExchangeId),
-      likes_count: editingCarnetRef ? Number(currentCarnet?.likes_count || 0) : 0,
-      specialist_review: document.getElementById('c-spec-review').value.trim(),
-      company_review: document.getElementById('c-comp-review').value.trim(),
-      specialist_validated: specChecked,
-      company_validated: compChecked,
-      specialist_validated_at: specChecked ? (currentCarnet?.specialist_validated_at || nowIso) : null,
-      company_validated_at: compChecked ? (currentCarnet?.company_validated_at || nowIso) : null
-    };
-
-    if (editingCarnetRef) {
-      const targetRef = editingCarnetRef;
-      if (supabaseClient && targetRef !== demoCarnet.ref_code) {
-        const { error } = await supabaseClient
-          .from('carnets')
-          .update({ ...payload, updated_at: nowIso })
-          .eq('ref_code', targetRef);
-
-        if (error) {
-          alert("Erreur lors de la mise à jour du Carnet : " + error.message);
-          return;
-        }
-      }
-
-      carnets = carnets.map(c => c.ref_code === targetRef ? { ...c, ...payload } : c);
-      currentCarnet = carnets.find(c => c.ref_code === targetRef) || currentCarnet;
-      editingCarnetRef = null;
-      populateCarnetSelector();
-      renderCarnetSheet(currentCarnet);
-      carnetForm.reset();
-      if (carnetCreator) carnetCreator.classList.add('hidden');
-      return;
-    }
-
-    const randomCode =
-      'DD-' +
-      new Date().getFullYear() +
-      '-' +
-      String(Math.floor(100 + Math.random() * 900)) +
-      '-' +
-      Math.random().toString(36).slice(2, 5).toUpperCase();
-
-    const newCarnet = {
-      ref_code: randomCode,
-      ...payload,
-      user_id: currentUser ? currentUser.id : null,
-      exchange_id: linkedExchangeId
-    };
-
-    if (supabaseClient) {
-      const { error } = await supabaseClient.from('carnets').insert([newCarnet]);
-      if (error) {
-        alert("Erreur lors de l'enregistrement du Carnet : " + error.message);
-        return;
-      }
-    }
-
-    carnets.unshift(newCarnet);
-    currentCarnet = newCarnet;
-    linkedExchangeId = null;
-    populateCarnetSelector();
-    renderCarnetSheet(newCarnet);
-
-    carnetForm.reset();
-    if (carnetCreator) carnetCreator.classList.add('hidden');
-  });
-}
-
-if (toggleCounterpartBtn && counterpartForm) {
-  toggleCounterpartBtn.addEventListener('click', () => {
-    counterpartForm.classList.toggle('hidden');
-    if (cpSaveStatus) cpSaveStatus.textContent = '';
-    const cpSide = document.getElementById('cp-side');
-    const cpQuote = document.getElementById('cp-quote');
-    if (cpSide && cpQuote) {
-      cpQuote.value = cpSide.value === 'company'
-        ? (currentCarnet.company_review || '')
-        : (currentCarnet.specialist_review || '');
-    }
-  });
-}
-
-const cpSideSelect = document.getElementById('cp-side');
-if (cpSideSelect) {
-  cpSideSelect.addEventListener('change', () => {
-    const cpQuote = document.getElementById('cp-quote');
-    if (!cpQuote) return;
-    cpQuote.value = cpSideSelect.value === 'company'
-      ? (currentCarnet.company_review || '')
-      : (currentCarnet.specialist_review || '');
-  });
-}
-
-if (counterpartForm) {
-  counterpartForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const side = document.getElementById('cp-side').value;
-    const quote = document.getElementById('cp-quote').value.trim();
-    if (!quote) return;
-
-    const nowIso = new Date().toISOString();
-    const patch = side === 'company'
-      ? { company_review: quote, company_validated: true, company_validated_at: nowIso }
-      : { specialist_review: quote, specialist_validated: true, specialist_validated_at: nowIso };
-
-    if (supabaseClient && currentCarnet.ref_code !== demoCarnet.ref_code) {
-      const { error } = await supabaseClient
-        .from('carnets')
-        .update({ ...patch, updated_at: nowIso })
-        .eq('ref_code', currentCarnet.ref_code);
-
-      if (error) {
-        if (cpSaveStatus) cpSaveStatus.textContent = 'Erreur : ' + error.message;
-        return;
-      }
-    }
-
-    currentCarnet = { ...currentCarnet, ...patch };
-    carnets = carnets.map(c => c.ref_code === currentCarnet.ref_code ? currentCarnet : c);
-    renderCarnetSheet(currentCarnet);
-
-    if (cpSaveStatus) cpSaveStatus.textContent = 'Regard validé et enregistré.';
-    setTimeout(() => {
-      counterpartForm.classList.add('hidden');
-      if (cpSaveStatus) cpSaveStatus.textContent = '';
-    }, 1200);
-  });
-}
-
-const likeCarnetBtn = document.getElementById('btn-like-carnet');
-if (likeCarnetBtn) {
-  likeCarnetBtn.addEventListener('click', async () => {
-    if (!currentCarnet || !currentCarnet.ref_code) return;
-    const likeKey = `dd_liked_${currentCarnet.ref_code}`;
-    if (localStorage.getItem(likeKey) === '1') return;
-
-    const nextLikes = Number(currentCarnet.likes_count || 0) + 1;
-
-    if (supabaseClient && currentCarnet.ref_code !== demoCarnet.ref_code) {
-      const { error } = await supabaseClient
-        .from('carnets')
-        .update({ likes_count: nextLikes })
-        .eq('ref_code', currentCarnet.ref_code);
-
-      if (error) {
-        alert("Impossible d'enregistrer votre soutien : " + error.message);
-        return;
-      }
-    }
-
-    localStorage.setItem(likeKey, '1');
-    currentCarnet = { ...currentCarnet, likes_count: nextLikes };
-    carnets = carnets.map(c => c.ref_code === currentCarnet.ref_code ? currentCarnet : c);
-    renderCarnetSheet(currentCarnet);
-  });
-}
-
-async function loadCarnetComments(carnetRef) {
-  const commentsListEl = document.getElementById('carnet-comments-list');
-  if (!commentsListEl) return;
-
-  if (!supabaseClient) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour afficher les commentaires.</p>`;
-    return;
-  }
-
-  const { data, error } = await supabaseClient
-    .from('carnet_comments')
-    .select('*')
-    .eq('carnet_ref', carnetRef)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement commentaires : ${escapeHtml(error.message)}</p>`;
-    return;
-  }
-
-  if (!data || data.length === 0) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>`;
-    return;
-  }
-
-  commentsListEl.innerHTML = data.map(comment => {
-    const dateLabel = comment.created_at
-      ? new Date(comment.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
-      : '';
-    return `
-      <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
-        <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 4px;">
-          <strong>${escapeHtml(comment.author_name || 'Membre')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
-        </div>
-        <div style="font-size: 0.92rem;">${escapeHtml(comment.body || '')}</div>
+    </section>
+  </main>
+
+  <!-- MODALE DE PRISE DE CONTACT -->
+  <div id="connect-modal" class="modal hidden no-print">
+    <div class="modal-box">
+      <h3>Proposer un temps d’échange</h3>
+      <p id="modal-target-text"></p>
+      <div class="form-group">
+        <label for="modal-contact">Votre nom &amp; moyen de contact (WhatsApp / Email)</label>
+        <input type="text" id="modal-contact" placeholder="Ex. Jean-Paul N. · +237 6XX XX XX XX" />
       </div>
-    `;
-  }).join('');
-}
+      <div class="form-group">
+        <label for="modal-message">Votre message d'introduction</label>
+        <textarea id="modal-message" rows="3" placeholder="Bonjour, je serais ravi d'échanger avec vous autour de..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" onclick="closeConnectModal()">Annuler</button>
+        <button type="button" class="btn-primary" onclick="confirmConnect()">Envoyer l'invitation</button>
+      </div>
+    </div>
+  </div>
 
-const carnetCommentForm = document.getElementById('carnet-comment-form');
-if (carnetCommentForm) {
-  carnetCommentForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!currentCarnet || !currentCarnet.ref_code) return;
-
-    const authorInput = document.getElementById('cc-author');
-    const bodyInput = document.getElementById('cc-body');
-    const authorName = authorInput ? authorInput.value.trim() : '';
-    const bodyText = bodyInput ? bodyInput.value.trim() : '';
-    if (!authorName || !bodyText) return;
-
-    if (supabaseClient) {
-      const { error } = await supabaseClient.from('carnet_comments').insert([
-        {
-          carnet_ref: currentCarnet.ref_code,
-          author_name: authorName,
-          author_user_id: currentUser ? currentUser.id : null,
-          body: bodyText
-        }
-      ]);
-
-      if (error) {
-        alert('Erreur lors de la publication du commentaire : ' + error.message);
-        return;
-      }
-    }
-
-    if (bodyInput) bodyInput.value = '';
-    await loadCarnetComments(currentCarnet.ref_code);
-  });
-}
-
-const lookupJunctionBtn = document.getElementById('btn-lookup-junction');
-const lookupJunctionInput = document.getElementById('junction-lookup-input');
-const lookupJunctionStatus = document.getElementById('junction-lookup-status');
-
-if (lookupJunctionBtn && lookupJunctionInput) {
-  lookupJunctionBtn.addEventListener('click', () => {
-    const code = lookupJunctionInput.value.trim().toUpperCase();
-    if (!code) {
-      if (lookupJunctionStatus) lookupJunctionStatus.textContent = 'Saisissez un code de jonction.';
-      return;
-    }
-
-    const found = carnets.find(c => (c.junction_code || '').trim().toUpperCase() === code);
-    if (found) {
-      renderCarnetSheet(found);
-      if (lookupJunctionStatus) {
-        lookupJunctionStatus.textContent = `Carnet #${found.ref_code} chargé (${found.specialist_name} ⇄ ${found.company_name}).`;
-      }
-      return;
-    }
-
-    if (!isValidJunctionFormat(code)) {
-      if (lookupJunctionStatus) {
-        lookupJunctionStatus.textContent = 'Format de code invalide ou introuvable dans les Carnets enregistrés.';
-      }
-      return;
-    }
-
-    if (lookupJunctionStatus) {
-      lookupJunctionStatus.textContent = 'Code valide, mais aucun Carnet enregistré ne porte encore ce code.';
-    }
-  });
-}
-
-// --- 8. MODALE DE PRISE DE CONTACT ---
-const connectModal = document.getElementById('connect-modal');
-const modalTargetText = document.getElementById('modal-target-text');
-const modalContact = document.getElementById('modal-contact');
-const modalMessage = document.getElementById('modal-message');
-
-window.openConnectModal = function(targetName) {
-  selectedTargetName = targetName;
-  if (modalTargetText) modalTargetText.textContent = `Vous proposez un temps d'échange physique avec ${targetName}.`;
-  if (modalContact) modalContact.value = currentProfile?.full_name ? `${currentProfile.full_name} · ` : '';
-  if (modalMessage) modalMessage.value = '';
-  if (connectModal) connectModal.classList.remove('hidden');
-};
-
-window.closeConnectModal = function() {
-  if (connectModal) connectModal.classList.add('hidden');
-};
-
-window.confirmConnect = async function() {
-  const contact = modalContact ? modalContact.value.trim() : '';
-  const msg = modalMessage ? modalMessage.value.trim() : '';
-
-  if (!contact || !msg) {
-    alert('Renseignez votre nom/contact ainsi que quelques mots pour présenter votre rencontre.');
-    return;
-  }
-
-  if (supabaseClient) {
-    const { error } = await supabaseClient.from('invitations').insert([
-      {
-        target_name: selectedTargetName,
-        sender_contact: contact,
-        message: msg,
-        sender_user_id: currentUser ? currentUser.id : null,
-        status: 'en_attente'
-      }
-    ]);
-
-    if (error) {
-      alert("Erreur lors de l'envoi de l'invitation : " + error.message);
-      return;
-    }
-  }
-
-  alert(`Votre invitation d'échange a bien été enregistrée pour ${selectedTargetName} !`);
-  window.closeConnectModal();
-  loadExchanges();
-};
-
-// --- 9. COPIE DU LIEN DIRECT DU CARNET CROISÉ ---
-const copyLinkBtn = document.getElementById('btn-copy-link');
-if (copyLinkBtn) {
-  copyLinkBtn.addEventListener('click', async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?carnet=${encodeURIComponent(currentCarnet.ref_code)}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      copyLinkBtn.textContent = 'Lien du Carnet copié !';
-      setTimeout(() => {
-        copyLinkBtn.textContent = 'Copier le lien';
-      }, 2200);
-    } catch {
-      alert(`Lien du Carnet : ${shareUrl}`);
-    }
-  });
-}
-
-// Initialisation globale
-initAuth();
-loadListings();
-loadCarnets();
-loadExchanges();
+  <!-- SDK Supabase + Configuration + Script principal -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

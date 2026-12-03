@@ -24,7 +24,7 @@ const fallbackListings = [
 
 const demoCarnet = {
   ref_code: 'DD-2026-001',
-  junction_code: 'JON-2026-001-DEMO',
+  junction_code: 'DDJ-261203-0001-3',
   likes_count: 0,
   city: 'Douala',
   period: 'Novembre 2026',
@@ -36,7 +36,9 @@ const demoCarnet = {
   specialist_review: "Une équipe d'une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète.",
   company_review: "Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d'éclaircir nos priorités en quelques heures d'échange.",
   specialist_validated: true,
-  company_validated: true
+  company_validated: true,
+  specialist_validated_at: null,
+  company_validated_at: null
 };
 
 let listings = [];
@@ -50,7 +52,15 @@ let selectedTargetName = '';
 let currentUser = null;
 let currentProfile = null;
 
-function escapeHtml(value = '')function generateObjectiveJunctionCode(seedNum = null) {
+function escapeHtml(value = '') {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function generateObjectiveJunctionCode(seedNum = null) {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -75,12 +85,6 @@ function isValidJunctionFormat(code = '') {
   const digits = (datePart + core).split('').map(Number);
   const expected = digits.reduce((acc, n, idx) => acc + n * (idx + 1), 0) % 10;
   return Number(checkStr) === expected;
-} {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function getRoleLabel(role) {
@@ -424,7 +428,7 @@ function renderListings() {
     const safeJsName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
     return `
-      < class="card">
+      <article class="card">
         <div class="card-meta">
           <span class="badge ${badgeClass}">${badgeLabel}</span>
           <span class="card-location">${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
@@ -728,8 +732,7 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
   }
   const juncInput = document.getElementById('c-junction-code');
   if (juncInput) {
-    const suffix = exchangeId ? `EX${exchangeId}` : Math.random().toString(36).slice(2, 6).toUpperCase();
-    juncInput.value = `JON-${new Date().getFullYear()}-${suffix}`;
+    juncInput.value = generateObjectiveJunctionCode(exchangeId);
   }
   const specVal = document.getElementById('c-spec-validated');
   const compVal = document.getElementById('c-comp-validated');
@@ -933,6 +936,8 @@ if (toggleCarnetFormBtn && carnetCreator && carnetForm) {
     editingCarnetRef = null;
     linkedExchangeId = null;
     carnetForm.reset();
+    const juncInput = document.getElementById('c-junction-code');
+    if (juncInput) juncInput.value = generateObjectiveJunctionCode();
     const specVal = document.getElementById('c-spec-validated');
     const compVal = document.getElementById('c-comp-validated');
     if (specVal) specVal.checked = true;
@@ -986,13 +991,9 @@ if (carnetForm) {
     const specVal = document.getElementById('c-spec-validated');
     const compVal = document.getElementById('c-comp-validated');
     const rawJunction = document.getElementById('c-junction-code')?.value.trim().toUpperCase() || '';
-    const generatedJunction =
-      'JON-' +
-      new Date().getFullYear() +
-      '-' +
-      String(Math.floor(100 + Math.random() * 900)) +
-      '-' +
-      Math.random().toString(36).slice(2, 4).toUpperCase();
+    const nowIso = new Date().toISOString();
+    const specChecked = specVal ? specVal.checked : true;
+    const compChecked = compVal ? compVal.checked : true;
 
     const payload = {
       city: document.getElementById('c-city').value.trim(),
@@ -1002,12 +1003,14 @@ if (carnetForm) {
       company_name: document.getElementById('c-comp-name').value.trim(),
       company_activity: document.getElementById('c-comp-act').value.trim(),
       context_summary: document.getElementById('c-context').value.trim(),
-      junction_code: rawJunction || currentCarnet?.junction_code || generatedJunction,
+      junction_code: rawJunction || currentCarnet?.junction_code || generateObjectiveJunctionCode(linkedExchangeId),
       likes_count: editingCarnetRef ? Number(currentCarnet?.likes_count || 0) : 0,
       specialist_review: document.getElementById('c-spec-review').value.trim(),
       company_review: document.getElementById('c-comp-review').value.trim(),
-      specialist_validated: specVal ? specVal.checked : true,
-      company_validated: compVal ? compVal.checked : true
+      specialist_validated: specChecked,
+      company_validated: compChecked,
+      specialist_validated_at: specChecked ? (currentCarnet?.specialist_validated_at || nowIso) : null,
+      company_validated_at: compChecked ? (currentCarnet?.company_validated_at || nowIso) : null
     };
 
     if (editingCarnetRef) {
@@ -1015,7 +1018,7 @@ if (carnetForm) {
       if (supabaseClient && targetRef !== demoCarnet.ref_code) {
         const { error } = await supabaseClient
           .from('carnets')
-          .update({ ...payload, updated_at: new Date().toISOString() })
+          .update({ ...payload, updated_at: nowIso })
           .eq('ref_code', targetRef);
 
         if (error) {
@@ -1100,14 +1103,15 @@ if (counterpartForm) {
     const quote = document.getElementById('cp-quote').value.trim();
     if (!quote) return;
 
+    const nowIso = new Date().toISOString();
     const patch = side === 'company'
-      ? { company_review: quote, company_validated: true }
-      : { specialist_review: quote, specialist_validated: true };
+      ? { company_review: quote, company_validated: true, company_validated_at: nowIso }
+      : { specialist_review: quote, specialist_validated: true, specialist_validated_at: nowIso };
 
     if (supabaseClient && currentCarnet.ref_code !== demoCarnet.ref_code) {
       const { error } = await supabaseClient
         .from('carnets')
-        .update({ ...patch, updated_at: new Date().toISOString() })
+        .update({ ...patch, updated_at: nowIso })
         .eq('ref_code', currentCarnet.ref_code);
 
       if (error) {
@@ -1226,6 +1230,40 @@ if (carnetCommentForm) {
 
     if (bodyInput) bodyInput.value = '';
     await loadCarnetComments(currentCarnet.ref_code);
+  });
+}
+
+const lookupJunctionBtn = document.getElementById('btn-lookup-junction');
+const lookupJunctionInput = document.getElementById('junction-lookup-input');
+const lookupJunctionStatus = document.getElementById('junction-lookup-status');
+
+if (lookupJunctionBtn && lookupJunctionInput) {
+  lookupJunctionBtn.addEventListener('click', () => {
+    const code = lookupJunctionInput.value.trim().toUpperCase();
+    if (!code) {
+      if (lookupJunctionStatus) lookupJunctionStatus.textContent = 'Saisissez un code de jonction.';
+      return;
+    }
+
+    const found = carnets.find(c => (c.junction_code || '').trim().toUpperCase() === code);
+    if (found) {
+      renderCarnetSheet(found);
+      if (lookupJunctionStatus) {
+        lookupJunctionStatus.textContent = `Carnet #${found.ref_code} chargé (${found.specialist_name} ⇄ ${found.company_name}).`;
+      }
+      return;
+    }
+
+    if (!isValidJunctionFormat(code)) {
+      if (lookupJunctionStatus) {
+        lookupJunctionStatus.textContent = 'Format de code invalide ou introuvable dans les Carnets enregistrés.';
+      }
+      return;
+    }
+
+    if (lookupJunctionStatus) {
+      lookupJunctionStatus.textContent = 'Code valide, mais aucun Carnet enregistré ne porte encore ce code.';
+    }
   });
 }
 
