@@ -3,493 +3,736 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DaliDash — Rencontres &amp; Carnets Croisés</title>
+  <title>DaliDash — Les compétences se rencontrent sur le terrain</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- BARRE DE NAVIGATION PRINCIPALE -->
   <header class="topbar no-print">
-    <div class="brand">
-      <div class="logo-mark">D</div>
-      <div>
-        <h1>DaliDash</h1>
-        <p class="tagline">Rencontres &amp; Carnets Croisés</p>
+    <div class="topbar-inner">
+      <a href="#accueil" class="brand" onclick="switchView('home'); return false;">
+        <span class="logo-mark" aria-hidden="true">D</span>
+        <span class="brand-name">DaliDash</span>
+      </a>
+
+      <nav class="nav-pills" aria-label="Navigation principale">
+        <button type="button" class="nav-btn active" data-view="home">Accueil</button>
+        <button type="button" class="nav-btn" data-view="explore">Explorer</button>
+        <button type="button" class="nav-btn" data-view="how">Comment ça marche</button>
+        <button type="button" class="nav-btn" data-view="carnet">Carnets Croisés</button>
+        <button type="button" class="nav-btn hidden" id="nav-workspace-btn" data-view="workspace">
+          Mon espace
+          <span id="exchanges-badge" class="pill-count hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn-account-pill" id="btn-open-auth">
+          <span class="user-avatar-mini" id="topbar-avatar">?</span>
+          <span id="topbar-auth-label">Se connecter</span>
+        </button>
       </div>
     </div>
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-view="explore">Rencontres ouvertes</button>
-      <button class="nav-btn" data-view="publish">Annoncer un créneau</button>
-      <button class="nav-btn" data-view="exchanges">Mes Échanges <span id="exchanges-badge" class="badge badge-expert hidden" style="margin-left: 4px; padding: 2px 7px; font-size: 0.72rem;">0</span></button>
-      <button class="nav-btn" data-view="carnet">Carnet Croisé</button>
-    </nav>
   </header>
 
-  <main class="container">
-    <!-- BANDEAU COMPTE UTILISATEUR -->
-    <section class="account-bar no-print" style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
-      <div id="auth-logged-out" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
-        <div>
-          <strong>Compte DaliDash</strong>
-          <span style="color: var(--muted); font-size: 0.9rem; margin-left: 6px;">Connectez-vous pour publier et suivre vos rencontres sous votre identité.</span>
-        </div>
-        <button type="button" class="btn-outline" id="btn-toggle-auth-form">Connexion / Inscription</button>
-      </div>
-
-      <div id="auth-logged-in" class="hidden" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
-        <div>
-          <span class="badge badge-expert" id="user-display-role">Membre</span>
-          <strong id="user-display-name" style="margin-left: 8px;"></strong>
-          <span id="user-display-meta" style="color: var(--muted); font-size: 0.88rem; margin-left: 6px;"></span>
-        </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn-outline" id="btn-toggle-profile-edit">Modifier mon profil</button>
-          <button type="button" class="btn-outline" id="btn-logout">Se déconnecter</button>
-        </div>
-      </div>
-
-      <form id="profile-edit-form" class="hidden" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="prof-city">Ma ville principale</label>
-            <input type="text" id="prof-city" placeholder="Ex. Douala, Yaoundé, Kribi..." />
-          </div>
-          <div class="form-group">
-            <label for="prof-specialty">Ma spécialité ou activité</label>
-            <input type="text" id="prof-specialty" placeholder="Ex. Logistique, Design produit, Transformation agro..." />
-          </div>
-        </div>
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <button type="submit" class="btn-primary">Enregistrer mon profil</button>
-          <span id="profile-save-status" style="font-size: 0.88rem; color: var(--muted);"></span>
-        </div>
-      </form>
-
-      <form id="auth-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="auth-name">Nom complet ou entreprise (pour inscription)</label>
-            <input type="text" id="auth-name" placeholder="Ex. Hélène M. ou Maison Nyambe" />
-          </div>
-          <div class="form-group">
-            <label for="auth-role">Votre statut</label>
-            <select id="auth-role">
-              <option value="talent_local">Talent local disponible</option>
-              <option value="specialiste">Spécialiste de passage</option>
-              <option value="entreprise">Entreprise / Projet local</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="auth-email">Adresse e-mail</label>
-            <input type="email" id="auth-email" placeholder="vous@exemple.com" required />
-          </div>
-          <div class="form-group">
-            <label for="auth-password">Mot de passe</label>
-            <input type="password" id="auth-password" placeholder="Minimum 6 caractères" required />
-          </div>
-        </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-          <button type="submit" class="btn-primary" id="btn-login">Se connecter</button>
-          <button type="button" class="btn-outline" id="btn-signup">Créer un compte</button>
-          <span id="auth-status" style="font-size: 0.88rem; color: var(--muted);"></span>
-        </div>
-      </form>
-    </section>
-
-    <!-- MANIFESTE COURT -->
-    <section class="hero no-print">
-      <p class="eyebrow">Zéro notation · Zéro algorithme de foule</p>
-      <h2>La valeur d’un échange se prouve sur le terrain, pas par le nombre d’avis.</h2>
-      <p class="hero-sub">
-        DaliDash relie des professionnels de passage, des talents locaux et des entreprises autour d’un temps d’échange réel. À la fin, chacun repart avec le <strong>Carnet Croisé</strong> : le témoignage réciproque et vérifiable de ce qu’ils se sont apporté.
-      </p>
-    </section>
-
-    <!-- VUE 1 : EXPLORER LES CRÉNEAUX -->
-    <section id="view-explore" class="view active no-print">
-      <div class="section-head">
-        <h2>Créneaux &amp; disponibilités réelles</h2>
-        <div class="filter-bar">
-          <select id="filter-role">
-            <option value="all">Tous les profils</option>
-            <option value="specialiste">Spécialistes de passage</option>
-            <option value="talent_local">Talents locaux disponibles</option>
-            <option value="entreprise">Entreprises locales</option>
-          </select>
-          <input type="text" id="filter-city" placeholder="Filtrer par ville (ex. Douala)..." />
-          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
-            <input type="checkbox" id="filter-my-listings" />
-            <span>Mes créneaux uniquement</span>
-          </label>
-        </div>
-      </div>
-
-      <div id="listings-grid" class="cards-grid">
-        <!-- Généré dynamiquement par app.js -->
-      </div>
-    </section>
-
-    <!-- VUE 2 : PUBLIER UN CRÉNEAU -->
-    <section id="view-publish" class="view no-print">
-      <div class="form-card">
-        <h2>Annoncer une disponibilité ou ouvrir une porte</h2>
-        <p class="form-intro">
-          Pas de CV à téléverser : indiquez simplement qui vous êtes, où vous êtes et le type d’échange concret que vous souhaitez vivre.
-        </p>
-
-        <form id="publish-form">
-          <div class="form-group">
-            <label for="pub-role">Vous êtes</label>
-            <select id="pub-role" required>
-              <option value="specialiste">Un spécialiste / intervenant de passage</option>
-              <option value="talent_local">Un talent local disponible</option>
-              <option value="entreprise">Une entreprise / un projet local qui ouvre sa porte</option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="pub-name">Votre nom ou nom de l'entreprise</label>
-              <input type="text" id="pub-name" placeholder="Ex. Dr. Salifou B. ou Atelier Kora" required />
-            </div>
-            <div class="form-group">
-              <label for="pub-specialty">Domaine / Spécialité</label>
-              <input type="text" id="pub-specialty" placeholder="Ex. Logistique agroalimentaire, Design produit..." required />
+  <main class="page-wrapper">
+    <!-- =========================================================
+         VUE 1 : ACCUEIL
+         ========================================================= -->
+    <section id="view-home" class="view active no-print">
+      <div class="container">
+        <div class="hero-editorial">
+          <div class="hero-content">
+            <span class="eyebrow">Zéro notation · Zéro algorithme de foule</span>
+            <h1>Les compétences se rencontrent sur le terrain.</h1>
+            <p class="hero-lead">
+              Des rencontres professionnelles.<br />
+              Des expériences partagées.<br />
+              Une trace réciproque.
+            </p>
+            <div class="hero-cta-row">
+              <button type="button" class="btn-terracotta" onclick="switchView('explore')">
+                Explorer les possibilités →
+              </button>
+              <button type="button" class="btn-cream" onclick="switchView('how')">
+                Découvrir DaliDash
+              </button>
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="pub-city">Ville de rencontre</label>
-              <input type="text" id="pub-city" placeholder="Ex. Douala, Yaoundé, Kribi..." required />
-            </div>
-            <div class="form-group">
-              <label for="pub-dates">Période de disponibilité</label>
-              <input type="text" id="pub-dates" placeholder="Ex. Du 14 au 18 mai · Après-midis" required />
+          <div class="hero-visual-card">
+            <div class="hero-quote-box">
+              <span class="quote-tag">La preuve par le vécu</span>
+              <p>
+                « Ce n’est pas la multitude d’avis qui compte, mais le regard précis d’une structure ou d’un professionnel qui maîtrise votre sujet. »
+              </p>
+              <div class="hero-mini-metrics">
+                <div>
+                  <strong>100 %</strong>
+                  <span>Rencontres réelles</span>
+                </div>
+                <div>
+                  <strong>⇄</strong>
+                  <span>Témoignage croisé</span>
+                </div>
+              </div>
             </div>
           </div>
+        </div>
 
-          <div class="form-group">
-            <label for="pub-bio">Ce que vous proposez de partager sur le terrain</label>
-            <textarea id="pub-bio" rows="4" placeholder="Décrivez en quelques phrases l'échange souhaité (atelier, retour d'expérience, visite de site, conseil ciblé...)" required></textarea>
-          </div>
+        <!-- 3 PORTES D'ENTRÉE -->
+        <div class="home-pillars">
+          <article class="pillar-card" onclick="openExploreWithRole('specialiste')">
+            <div class="pillar-icon">👤</div>
+            <div class="pillar-body">
+              <h3>Professionnels</h3>
+              <p>Des personnes qualifiées et talents ouverts à des expériences terrain.</p>
+              <span class="pillar-link">Voir les profils →</span>
+            </div>
+          </article>
 
-          <button type="submit" class="btn-primary">Publier ce créneau sur DaliDash</button>
-        </form>
+          <article class="pillar-card" onclick="openExploreWithRole('entreprise')">
+            <div class="pillar-icon">🏛</div>
+            <div class="pillar-body">
+              <h3>Structures</h3>
+              <p>Des entreprises et organisations ouvertes aux échanges concrets.</p>
+              <span class="pillar-link">Voir les structures →</span>
+            </div>
+          </article>
+
+          <article class="pillar-card pillar-wide" onclick="switchView('carnet')">
+            <div class="pillar-icon">📖</div>
+            <div class="pillar-body">
+              <h3>Le Carnet Croisé</h3>
+              <p>Deux témoignages. Une expérience partagée, vérifiable sur le site et en dehors.</p>
+            </div>
+            <span class="pillar-link">Voir des exemples →</span>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- VUE 2B : MES ÉCHANGES (INVITATIONS + MESSAGERIE DE PRÉPARATION) -->
-    <section id="view-exchanges" class="view no-print">
-      <div class="section-head">
-        <h2>Mes Échanges &amp; Propositions</h2>
-        <div class="filter-bar">
-          <select id="filter-exchange-status">
-            <option value="all">Tous les statuts</option>
-            <option value="en_attente">En attente</option>
-            <option value="convenu">Échange convenu</option>
-            <option value="effectue">Rencontre effectuée</option>
-          </select>
-          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
-            <input type="checkbox" id="filter-my-exchanges" />
-            <span>Mes échanges uniquement</span>
-          </label>
-          <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
-        </div>
-      </div>
-
-      <div id="exchanges-list" class="cards-grid">
-        <p style="color: var(--muted); grid-column: 1 / -1;">Chargement des propositions d'échange...</p>
-      </div>
-
-      <!-- Fil de messagerie pour préparer le rendez-vous -->
-      <div id="exchange-thread-panel" class="form-card hidden" style="margin-top: 28px; max-width: 100%;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+    <!-- =========================================================
+         VUE 2 : EXPLORER LES POSSIBILITÉS
+         ========================================================= -->
+    <section id="view-explore" class="view no-print">
+      <div class="container">
+        <div class="explore-header">
           <div>
-            <h3 id="thread-title">Préparer le rendez-vous</h3>
-            <p id="thread-subtitle" class="form-intro" style="margin: 4px 0 0 0;"></p>
+            <h2>Explorer les possibilités</h2>
+            <p class="section-sub">Trouvez des professionnels ou des structures selon vos domaines, lieux et intentions.</p>
           </div>
-          <button type="button" class="btn-outline" id="btn-close-thread">Fermer la discussion</button>
+          <button type="button" class="btn-terracotta" onclick="openPublishView()">
+            + Proposer un créneau
+          </button>
         </div>
 
-        <div id="thread-messages" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; padding: 12px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
-          <p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>
+        <!-- Barre de recherche principale -->
+        <div class="search-ribbon">
+          <input type="text" id="filter-keyword" placeholder="Métier, compétence, structure..." />
+          <input type="text" id="filter-city" placeholder="Toutes les villes (ex. Douala, Yaoundé)..." />
+          <button type="button" class="btn-terracotta" id="btn-run-search">Rechercher</button>
         </div>
 
-        <form id="thread-message-form">
-          <div class="form-group">
-            <label for="thread-sender">Votre nom ou signature</label>
-            <input type="text" id="thread-sender" placeholder="Ex. Vincent O. ou Maison Nyambe" required />
+        <!-- Pilules de filtrage rapide -->
+        <div class="quick-pills" id="role-pills">
+          <button type="button" class="chip active" data-role="all">Tous</button>
+          <button type="button" class="chip" data-role="specialiste">Professionnels de passage</button>
+          <button type="button" class="chip" data-role="talent_local">Talents locaux</button>
+          <button type="button" class="chip" data-role="entreprise">Structures</button>
+        </div>
+
+        <div class="explore-layout">
+          <!-- Grille des cartes -->
+          <div id="listings-grid" class="cards-grid">
+            <!-- Rempli par app.js -->
           </div>
-          <div class="form-group">
-            <label for="thread-body">Message pour caler le cadre, le lieu ou l'heure</label>
-            <textarea id="thread-body" rows="3" placeholder="Ex. On se retrouve jeudi à 10h à Bastos ou à l'atelier pour faire le point sur les flux ?" required></textarea>
-          </div>
-          <button type="submit" class="btn-primary">Envoyer le message</button>
-        </form>
+
+          <!-- Panneau latéral Filtres -->
+          <aside class="filters-sidebar">
+            <h3>Filtres</h3>
+            <div class="form-group">
+              <label for="filter-role">Type de profil</label>
+              <select id="filter-role">
+                <option value="all">Tous les profils</option>
+                <option value="specialiste">Professionnel de passage</option>
+                <option value="talent_local">Talent local disponible</option>
+                <option value="entreprise">Structure / Entreprise</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="filter-city-side">Localisation</label>
+              <input type="text" id="filter-city-side" placeholder="Douala, Yaoundé, Kribi..." />
+            </div>
+            <div class="form-group">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="filter-my-listings" />
+                <span>Mes créneaux uniquement</span>
+              </label>
+            </div>
+            <button type="button" class="btn-terracotta full-width" id="btn-apply-filters">
+              Appliquer les filtres
+            </button>
+          </aside>
+        </div>
       </div>
     </section>
 
-    <!-- VUE 3 : LE CARNET CROISÉ -->
+    <!-- =========================================================
+         VUE 3 : COMMENT ÇA MARCHE
+         ========================================================= -->
+    <section id="view-how" class="view no-print">
+      <div class="container">
+        <div class="hero-editorial compact">
+          <div class="hero-content">
+            <span class="eyebrow">Une architecture responsable</span>
+            <h2>Comment fonctionne DaliDash ?</h2>
+            <p class="hero-lead">
+              Ni un fil d’actualité bruyant, ni un catalogue de CV : une passerelle directe entre la visibilité des entreprises et la crédibilité des professionnels.
+            </p>
+          </div>
+        </div>
+
+        <div class="how-grid">
+          <article class="card">
+            <span class="badge badge-expert">1 · Disponibilité réelle</span>
+            <h3>Annoncer une ouverture</h3>
+            <p class="card-desc">
+              Un professionnel de passage, un talent local ou une entreprise indique simplement sa ville, ses dates et le sujet concret sur lequel il souhaite échanger.
+            </p>
+          </article>
+
+          <article class="card">
+            <span class="badge badge-company">2 · Rencontre sur le terrain</span>
+            <h3>Préparer et vivre l’échange</h3>
+            <p class="card-desc">
+              Les deux parties calent le rendez-vous dans leur espace d’échange, sans intermédiaire algorithmique, autour d’une visite d’atelier, d’un diagnostic ou d’un retour d’expérience.
+            </p>
+          </article>
+
+          <article class="card">
+            <span class="badge badge-talent">3 · Le Carnet Croisé</span>
+            <h3>Une trace réciproque et vérifiable</h3>
+            <p class="card-desc">
+              À l’issue de la rencontre, chacun rédige et valide son regard sur l’autre. Le Carnet Croisé génère une référence et un code de jonction utilisables sur DaliDash comme auprès de partenaires extérieurs.
+            </p>
+          </article>
+        </div>
+
+        <div class="cta-banner">
+          <div>
+            <h3>Prêt à initier une rencontre ou consulter des Carnets ?</h3>
+            <p>Explorez les créneaux disponibles ou ouvrez directement un Carnet Croisé.</p>
+          </div>
+          <div class="hero-cta-row">
+            <button type="button" class="btn-terracotta" onclick="switchView('explore')">Explorer</button>
+            <button type="button" class="btn-outline" onclick="switchView('carnet')">Voir les Carnets Croisés</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VUE 4 : CARNET CROISÉ (DOCUMENT OFFICIEL + RÉCIPROCITÉ)
+         ========================================================= -->
     <section id="view-carnet" class="view">
-      <div class="carnet-toolbar no-print">
-        <div>
-          <h2>Le Carnet Croisé</h2>
-          <p>Preuve vivante d’une rencontre professionnelle réelle — sans note chiffrée.</p>
+      <div class="container">
+        <div class="carnet-top-nav no-print">
+          <button type="button" class="link-back" onclick="switchView('explore')">← Retour à l'exploration</button>
+          <div class="carnet-toolbar-actions">
+            <input type="text" id="carnet-search" placeholder="Rechercher (ville, nom, réf.)..." aria-label="Rechercher un Carnet" />
+            <select id="carnet-selector" aria-label="Choisir un Carnet Croisé"></select>
+            <button type="button" class="btn-terracotta" id="btn-toggle-carnet-form">+ Rédiger un Carnet</button>
+            <button type="button" class="btn-outline" id="btn-edit-carnet">Modifier</button>
+            <button type="button" class="btn-outline" id="btn-copy-link">Copier le lien</button>
+            <button type="button" class="btn-outline" onclick="window.print()">Imprimer (A4)</button>
+          </div>
         </div>
-        <div class="carnet-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <input type="text" id="carnet-search" placeholder="Rechercher (ville, nom, réf.)..." aria-label="Rechercher un Carnet Croisé" />
-          <select id="carnet-selector" aria-label="Choisir un Carnet Croisé"></select>
-          <button type="button" class="btn-outline" id="btn-toggle-carnet-form">+ Rédiger un Carnet</button>
-          <button type="button" class="btn-outline" id="btn-edit-carnet">Modifier</button>
-          <button type="button" class="btn-outline" id="btn-copy-link">Copier le lien</button>
-          <button type="button" class="btn-primary" onclick="window.print()">Exporter / Imprimer (A4)</button>
-        </div>
-      </div>
 
-      <!-- Accès / complétion d'un Carnet par code de jonction -->
-      <div class="form-card no-print" style="margin-bottom: 20px; max-width: 100%; padding: 16px 20px;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <!-- Accès rapide par code de jonction -->
+        <div class="junction-bar no-print">
           <div>
-            <strong style="font-size: 0.98rem;">Vérifier ou rejoindre un Carnet par code de jonction</strong>
-            <p class="form-intro" style="margin: 2px 0 0 0; font-size: 0.86rem;">
-              Saisissez le code partagé entre les deux parties pour ouvrir la fiche correspondante et apposer votre validation croisée.
+            <strong>Vérifier ou rejoindre un Carnet par code de jonction</strong>
+            <span>Saisissez le code partagé (ex. DDJ-261203-0001-3) pour ouvrir la fiche et valider votre regard.</span>
+          </div>
+          <div class="junction-controls">
+            <input type="text" id="junction-lookup-input" placeholder="Ex. DDJ-261203-0001-3" />
+            <button type="button" class="btn-outline" id="btn-lookup-junction">Ouvrir</button>
+          </div>
+          <p id="junction-lookup-status" class="status-text full-span"></p>
+        </div>
+
+        <!-- Formulaire de création / modification d'un Carnet -->
+        <div id="carnet-creator" class="form-card hidden no-print" style="margin-bottom: 24px; max-width: 100%;">
+          <h3 id="carnet-form-title">Consigner une rencontre réelle (Carnet Croisé)</h3>
+          <p class="form-intro">Renseignez les deux parties de la rencontre et leurs regards réciproques.</p>
+          <form id="carnet-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="c-city">Ville de la rencontre</label>
+                <input type="text" id="c-city" placeholder="Ex. Douala" required />
+              </div>
+              <div class="form-group">
+                <label for="c-period">Période / Durée</label>
+                <input type="text" id="c-period" placeholder="Ex. Novembre 2026 · 2 demi-journées" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="c-spec-name">Nom du professionnel / talent</label>
+                <input type="text" id="c-spec-name" placeholder="Ex. Hélène M." required />
+              </div>
+              <div class="form-group">
+                <label for="c-spec-role">Domaine / Spécialité</label>
+                <input type="text" id="c-spec-role" placeholder="Ex. Stratégie Commerciale" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="c-comp-name">Nom de la structure / entreprise</label>
+                <input type="text" id="c-comp-name" placeholder="Ex. Maison Nyambe" required />
+              </div>
+              <div class="form-group">
+                <label for="c-comp-act">Secteur &amp; localisation</label>
+                <input type="text" id="c-comp-act" placeholder="Ex. Artisanat &amp; Mobilier · Douala" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="c-context">Cadre concret de l'échange</label>
+                <input type="text" id="c-context" placeholder="Ex. Structuration des partenariats distributeurs" required />
+              </div>
+              <div class="form-group">
+                <label for="c-junction-code">Code de mise en jonction</label>
+                <input type="text" id="c-junction-code" placeholder="Généré automatiquement si vide" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="c-spec-review">Témoignage du professionnel / talent sur la structure</label>
+              <textarea id="c-spec-review" rows="3" placeholder="Ce qui a marqué la qualité de l'accueil, la clarté du projet et l'échange..." required></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="c-comp-review">Témoignage de la structure sur le professionnel / talent</label>
+              <textarea id="c-comp-review" rows="3" placeholder="Ce que la présence et le regard extérieur ont concrètement apporté..." required></textarea>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="c-spec-validated" checked />
+                  <span>Témoignage du professionnel validé</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="c-comp-validated" checked />
+                  <span>Témoignage de la structure validé</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="hero-cta-row">
+              <button type="submit" class="btn-terracotta" id="btn-submit-carnet">Enregistrer le Carnet Croisé</button>
+              <button type="button" class="btn-outline" id="btn-cancel-carnet">Annuler</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- FICHE OFFICIELLE DU CARNET CROISÉ -->
+        <article class="carnet-sheet" id="carnet-document">
+          <div class="sheet-hero-band">
+            <div>
+              <div class="sheet-title-row">
+                <h2>Carnet Croisé</h2>
+                <span class="validated-pill" id="doc-validated-pill">✓ Témoignages validés</span>
+              </div>
+              <p class="sheet-subtitle">Une expérience partagée, deux regards complémentaires.</p>
+              <div class="sheet-chips">
+                <span class="ref-chip">Référence : <strong id="doc-ref">#DD-2026-001</strong></span>
+                <span class="meta-chip" id="doc-meta">Douala · Novembre 2026</span>
+                <span class="meta-chip" id="doc-junction-code">Code : DDJ-261203-0001-3</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-context">
+            <h4>Cadre concret de l’échange</h4>
+            <p id="doc-context">
+              Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.
             </p>
           </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <input type="text" id="junction-lookup-input" placeholder="Ex. DDJ-261203-4829-7" style="max-width: 220px;" />
-            <button type="button" class="btn-outline" id="btn-lookup-junction">Ouvrir par code</button>
-          </div>
-        </div>
-        <p id="junction-lookup-status" style="margin: 8px 0 0 0; font-size: 0.85rem; color: var(--muted);"></p>
-      </div>
 
-      <!-- Formulaire pour créer ou modifier un Carnet Croisé -->
-      <div id="carnet-creator" class="form-card hidden no-print" style="margin-bottom: 28px; max-width: 100%;">
-        <h3 id="carnet-form-title">Consigner une rencontre réelle (Carnet Croisé)</h3>
-        <p class="form-intro">Renseignez les deux parties de la rencontre et leurs regards réciproques.</p>
-        <form id="carnet-form">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="c-city">Ville de la rencontre</label>
-              <input type="text" id="c-city" placeholder="Ex. Douala" required />
+          <!-- DEUX CARTES CÔTE À CÔTE AVEC CONTACT DIRECT -->
+          <div class="sheet-mirrors">
+            <div class="mirror-card">
+              <div class="mirror-profile-head">
+                <div class="avatar-circle" id="doc-spec-avatar">HM</div>
+                <div>
+                  <h3 id="doc-m1-author">Témoignage de Hélène M.</h3>
+                  <span class="role-label" id="doc-spec-role">Stratégie Commerciale &amp; Distribution</span>
+                </div>
+              </div>
+
+              <p class="mirror-quote" id="doc-m1-quote">
+                « Une équipe d’une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète. »
+              </p>
+
+              <div class="mirror-card-footer">
+                <span class="mirror-sign" id="doc-m1-sign">✓ Validé · Regard sur <strong id="doc-m1-target">Maison Nyambe</strong></span>
+                <button type="button" class="btn-contact-direct no-print" id="btn-contact-spec">
+                  Contacter <span id="doc-spec-name">Hélène M.</span> →
+                </button>
+              </div>
             </div>
-            <div class="form-group">
-              <label for="c-period">Période</label>
-              <input type="text" id="c-period" placeholder="Ex. Mai 2026" required />
-            </div>
-          </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="c-spec-name">Nom du spécialiste / talent</label>
-              <input type="text" id="c-spec-name" placeholder="Ex. Hélène M." required />
-            </div>
-            <div class="form-group">
-              <label for="c-spec-role">Domaine / Spécialité</label>
-              <input type="text" id="c-spec-role" placeholder="Ex. Stratégie Commerciale" required />
-            </div>
-          </div>
+            <div class="mirror-card">
+              <div class="mirror-profile-head">
+                <div class="avatar-circle company" id="doc-comp-avatar">MN</div>
+                <div>
+                  <h3 id="doc-m2-author">Témoignage de Maison Nyambe</h3>
+                  <span class="role-label" id="doc-comp-act">Artisanat &amp; Mobilier contemporain · Douala</span>
+                </div>
+              </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="c-comp-name">Nom de l'entreprise / projet</label>
-              <input type="text" id="c-comp-name" placeholder="Ex. Maison Nyambe" required />
-            </div>
-            <div class="form-group">
-              <label for="c-comp-act">Secteur &amp; localisation</label>
-              <input type="text" id="c-comp-act" placeholder="Ex. Artisanat &amp; Mobilier · Douala" required />
-            </div>
-          </div>
+              <p class="mirror-quote" id="doc-m2-quote">
+                « Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d’éclaircir nos priorités en quelques heures d’échange. »
+              </p>
 
-          <div class="form-group">
-            <label for="c-context">Cadre concret de l'échange</label>
-            <textarea id="c-context" rows="2" placeholder="Ex. Échange de 2 demi-journées autour de la distribution locale." required></textarea>
-          </div>
-
-          <div class="form-group">
-            <label for="c-junction-code">Code de mise en jonction (optionnel)</label>
-            <input type="text" id="c-junction-code" placeholder="Ex. DDJ-261203-4829-7 (ou laissez vide pour en générer un)" />
-          </div>
-
-          <div class="form-group">
-            <label for="c-spec-review">Regard du spécialiste / talent sur l'entreprise</label>
-            <textarea id="c-spec-review" rows="3" placeholder="Ce qui a marqué la qualité de l'accueil, la clarté du projet et l'échange..." required></textarea>
-          </div>
-
-          <div class="form-group">
-            <label for="c-comp-review">Regard de l'entreprise sur le spécialiste / talent</label>
-            <textarea id="c-comp-review" rows="3" placeholder="Ce que la présence et le regard extérieur ont concrètement apporté..." required></textarea>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
-                <input type="checkbox" id="c-spec-validated" checked />
-                <span>Regard du spécialiste / talent validé</span>
-              </label>
-            </div>
-            <div class="form-group">
-              <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
-                <input type="checkbox" id="c-comp-validated" checked />
-                <span>Regard de l'entreprise / projet validé</span>
-              </label>
+              <div class="mirror-card-footer">
+                <span class="mirror-sign" id="doc-m2-sign">✓ Validé · Regard sur <strong id="doc-m2-target">Hélène M.</strong></span>
+                <button type="button" class="btn-contact-direct no-print" id="btn-contact-comp">
+                  Contacter <span id="doc-comp-name">Maison Nyambe</span> →
+                </button>
+              </div>
             </div>
           </div>
 
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="submit" class="btn-primary" id="btn-submit-carnet">Enregistrer et générer le Carnet Croisé</button>
-            <button type="button" class="btn-outline" id="btn-cancel-carnet">Annuler</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- DOCUMENT OFFICIEL CARNET CROISÉ -->
-      <article class="carnet-sheet" id="carnet-document">
-        <div class="sheet-header">
-          <div class="sheet-brand">
-            <span class="sheet-logo">DaliDash</span>
-            <span class="sheet-badge">Carnet Croisé · Rencontre Vérifiée</span>
-          </div>
-          <div class="sheet-meta">
-            <p>Réf. <strong id="doc-ref">#DD-2026-001</strong></p>
-            <p id="doc-meta">Douala · Novembre 2026</p>
-          </div>
-        </div>
-
-        <div class="sheet-parties">
-          <div class="party-box">
-            <span class="party-tag">Intervenant / Talent</span>
-            <h3 id="doc-spec-name">Hélène M.</h3>
-            <p id="doc-spec-role">Stratégie Commerciale &amp; Distribution</p>
-          </div>
-
-          <div class="exchange-arrow">⇄</div>
-
-          <div class="party-box">
-            <span class="party-tag">Entreprise / Structure</span>
-            <h3 id="doc-comp-name">Maison Nyambe</h3>
-            <p id="doc-comp-act">Artisanat &amp; Mobilier contemporain · Douala</p>
-          </div>
-        </div>
-
-        <div class="sheet-context">
-          <h4>Cadre concret de l’échange</h4>
-          <p id="doc-context">
-            Échange physique de 2 demi-journées autour de la structuration des partenariats distributeurs et de la présentation catalogue.
-          </p>
-        </div>
-
-        <div class="sheet-mirrors">
-          <div class="mirror-card">
-            <div class="mirror-head">
-              <strong id="doc-m1-author">Regard de Hélène M.</strong>
-              <span id="doc-m1-target">sur Maison Nyambe</span>
-            </div>
-            <p class="mirror-quote" id="doc-m1-quote">
-              « Une équipe d’une grande clarté sur son savoir-faire et ses exigences de fabrication. Nos échanges ont été directs, ouverts et constructifs : on sent une structure solide qui sait écouter et transformer rapidement une idée en action concrète. »
-            </p>
-            <div class="mirror-sign" id="doc-m1-sign">Témoignage signé · Échange réel confirmé</div>
-          </div>
-
-          <div class="mirror-card">
-            <div class="mirror-head">
-              <strong id="doc-m2-author">Regard de Maison Nyambe</strong>
-              <span id="doc-m2-target">sur Hélène M.</span>
-            </div>
-            <p class="mirror-quote" id="doc-m2-quote">
-              « Hélène a immédiatement saisi les réalités de notre atelier sans discours théorique inutile. Son regard extérieur sur notre approche commerciale nous a permis d’éclaircir nos priorités en quelques heures d’échange. »
-            </p>
-            <div class="mirror-sign" id="doc-m2-sign">Témoignage signé · Échange réel confirmé</div>
-          </div>
-        </div>
-
-        <div class="sheet-footer">
-          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
-            <span id="doc-junction-code" style="font-size: 0.85rem; color: var(--muted);">Code de jonction : —</span>
-            <button type="button" class="btn-outline" id="btn-like-carnet">
-              Apprécier ce Carnet (<span id="doc-likes-count">0</span>)
+          <div class="sheet-handshake-bar">
+            <span>🤝 Une rencontre réelle, attestée par les deux parties · <strong id="carnet-reciprocity-status">Réciprocité complète</strong></span>
+            <button type="button" class="btn-outline no-print" id="btn-like-carnet">
+              Saluer cet échange (<span id="doc-likes-count">0</span>)
             </button>
           </div>
-          <p>Document généré sur DaliDash · Aucune note chiffrée, uniquement le récit réciproque d’une rencontre réelle.</p>
-          <p id="carnet-reciprocity-status" style="margin-top: 6px; font-weight: 500;"></p>
-        </div>
-      </article>
+        </article>
 
-      <!-- Compléter ou valider le regard de l'autre partie -->
-      <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
-          <div>
-            <h3>Réponse croisée / Validation de ce Carnet</h3>
-            <p class="form-intro" style="margin-bottom: 0;">L'autre partie de la rencontre peut compléter ou valider son propre regard ci-dessous.</p>
+        <!-- Compléter ou valider le regard de l'autre partie -->
+        <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
+          <div class="split-row">
+            <div>
+              <h3>Réponse croisée / Validation de ce Carnet</h3>
+              <p class="form-intro" style="margin-bottom: 0;">L'autre partie de la rencontre peut compléter ou signer son regard ci-dessous.</p>
+            </div>
+            <button type="button" class="btn-outline" id="btn-toggle-counterpart">Compléter / Valider mon regard</button>
           </div>
-          <button type="button" class="btn-outline" id="btn-toggle-counterpart">Compléter / Valider mon regard</button>
+
+          <form id="counterpart-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+            <div class="form-group">
+              <label for="cp-side">Je complète le témoignage de</label>
+              <select id="cp-side">
+                <option value="company">La structure / entreprise locale</option>
+                <option value="specialist">Le professionnel / talent</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cp-quote">Votre témoignage réciproque</label>
+              <textarea id="cp-quote" rows="3" placeholder="Rédigez ou validez votre retour sur cette rencontre..." required></textarea>
+            </div>
+            <div class="hero-cta-row">
+              <button type="submit" class="btn-terracotta">Valider et signer mon regard</button>
+              <span id="cp-save-status" class="status-text"></span>
+            </div>
+          </form>
         </div>
 
-        <form id="counterpart-form" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
-          <div class="form-group">
-            <label for="cp-side">Je complète le regard de</label>
-            <select id="cp-side">
-              <option value="company">L'entreprise / structure locale</option>
-              <option value="specialist">Le spécialiste / talent</option>
-            </select>
+        <!-- Échanges & commentaires constructifs -->
+        <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
+          <h3>Échanges autour de ce Carnet</h3>
+          <p class="form-intro">Les membres peuvent poser une question ou laisser un retour constructif sur cette expérience.</p>
+
+          <div id="carnet-comments-list" class="comments-stack">
+            <p class="muted-text">Aucun commentaire sur ce Carnet pour le moment.</p>
           </div>
-          <div class="form-group">
-            <label for="cp-quote">Votre témoignage réciproque</label>
-            <textarea id="cp-quote" rows="3" placeholder="Rédigez ou validez votre retour sur cette rencontre..." required></textarea>
-          </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button type="submit" class="btn-primary">Valider et signer mon regard</button>
-            <span id="cp-save-status" style="font-size: 0.88rem; color: var(--muted);"></span>
-          </div>
-        </form>
+
+          <form id="carnet-comment-form">
+            <div class="form-group">
+              <label for="cc-author">Votre nom ou structure</label>
+              <input type="text" id="cc-author" placeholder="Ex. Marc-Antoine K. ou Atelier Kora" required />
+            </div>
+            <div class="form-group">
+              <label for="cc-body">Votre message</label>
+              <textarea id="cc-body" rows="2" placeholder="Partagez un mot sur ce retour d'expérience..." required></textarea>
+            </div>
+            <button type="submit" class="btn-terracotta">Publier</button>
+          </form>
+        </div>
       </div>
+    </section>
 
-      <!-- Commentaires de la communauté sur ce Carnet Croisé -->
-      <div class="form-card no-print" style="margin-top: 20px; max-width: 100%;">
-        <h3>Échanges &amp; commentaires autour de ce Carnet</h3>
-        <p class="form-intro">Les membres peuvent laisser un retour ou une question constructive sur cette rencontre.</p>
+    <!-- =========================================================
+         VUE 5 : MON ESPACE (TABLEAU DE BORD LATÉRAL)
+         ========================================================= -->
+    <section id="view-workspace" class="view no-print">
+      <div class="workspace-shell">
+        <!-- Menu latéral brun chocolat -->
+        <aside class="workspace-sidebar">
+          <button type="button" class="ws-nav-btn active" data-ws-tab="dashboard">🏠 Tableau de bord</button>
+          <button type="button" class="ws-nav-btn" data-ws-tab="exchanges">🤝 Mes échanges</button>
+          <button type="button" class="ws-nav-btn" data-ws-tab="publish">➕ Mes propositions</button>
+          <button type="button" class="ws-nav-btn" onclick="switchView('carnet')">📖 Mes Carnets Croisés</button>
+          <button type="button" class="ws-nav-btn" data-ws-tab="profile">👤 Mon profil</button>
+          <div class="ws-spacer"></div>
+          <button type="button" class="ws-nav-btn logout" id="btn-logout">🚪 Se déconnecter</button>
+        </aside>
 
-        <div id="carnet-comments-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
-          <p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>
+        <!-- Contenu principal Mon espace -->
+        <div class="workspace-main">
+          <!-- Sous-onglet 1 : Tableau de bord -->
+          <div id="ws-tab-dashboard" class="ws-panel active">
+            <div class="ws-welcome">
+              <div>
+                <h2 id="ws-greeting">Bonjour 👋</h2>
+                <p class="section-sub" id="user-display-meta">Voici un aperçu de votre activité sur DaliDash.</p>
+              </div>
+              <span class="badge badge-expert" id="user-display-role">Membre</span>
+            </div>
+
+            <div class="ws-dashboard-grid">
+              <div class="ws-shortcuts">
+                <article class="shortcut-card" onclick="switchView('explore')">
+                  <div class="shortcut-icon">🧭</div>
+                  <h3>Explorer</h3>
+                  <p>Découvrir des possibilités d’échange.</p>
+                  <span class="pillar-link">Ouvrir →</span>
+                </article>
+
+                <article class="shortcut-card" onclick="switchWorkspaceTab('publish')">
+                  <div class="shortcut-icon">＋</div>
+                  <h3>Proposer</h3>
+                  <p>Partager une opportunité d’accueil ou de participation.</p>
+                  <span class="pillar-link">Publier →</span>
+                </article>
+
+                <article class="shortcut-card" onclick="switchWorkspaceTab('exchanges')">
+                  <div class="shortcut-icon">🤝</div>
+                  <h3>Mes échanges</h3>
+                  <p>Suivre vos invitations et rencontres.</p>
+                  <span class="pillar-link">Gérer →</span>
+                </article>
+
+                <article class="shortcut-card" onclick="switchView('carnet')">
+                  <div class="shortcut-icon">📖</div>
+                  <h3>Mes Carnets Croisés</h3>
+                  <p>Retrouver vos expériences attestées.</p>
+                  <span class="pillar-link">Consulter →</span>
+                </article>
+              </div>
+
+              <aside class="ws-upcoming-card">
+                <h3>📅 Prochaines rencontres</h3>
+                <div id="ws-upcoming-list">
+                  <p class="muted-text">Vos propositions et rendez-vous apparaîtront ici.</p>
+                </div>
+                <button type="button" class="btn-outline full-width" onclick="switchWorkspaceTab('exchanges')">
+                  Voir mes échanges →
+                </button>
+                <blockquote class="ws-manifesto-quote">
+                  « DaliDash, c’est plus qu’un site : c’est une passerelle entre talents et territoires. »
+                </blockquote>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Sous-onglet 2 : Mes échanges & Messagerie -->
+          <div id="ws-tab-exchanges" class="ws-panel">
+            <div class="section-head">
+              <h2>Mes Échanges &amp; Propositions</h2>
+              <div class="filter-bar">
+                <select id="filter-exchange-status">
+                  <option value="all">Tous les statuts</option>
+                  <option value="en_attente">En attente</option>
+                  <option value="convenu">Échange convenu</option>
+                  <option value="effectue">Rencontre effectuée</option>
+                </select>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="filter-my-exchanges" />
+                  <span>Mes échanges uniquement</span>
+                </label>
+                <button type="button" class="btn-outline" id="btn-refresh-exchanges">Actualiser</button>
+              </div>
+            </div>
+
+            <div id="exchanges-list" class="cards-grid">
+              <p class="muted-text">Chargement des propositions d'échange...</p>
+            </div>
+
+            <!-- Fil de préparation du rendez-vous -->
+            <div id="exchange-thread-panel" class="form-card hidden" style="margin-top: 24px; max-width: 100%;">
+              <div class="split-row">
+                <div>
+                  <h3 id="thread-title">Préparer le rendez-vous</h3>
+                  <p id="thread-subtitle" class="form-intro" style="margin: 4px 0 0 0;"></p>
+                </div>
+                <button type="button" class="btn-outline" id="btn-close-thread">Fermer</button>
+              </div>
+
+              <div id="thread-messages" class="thread-box"></div>
+
+              <form id="thread-message-form">
+                <div class="form-group">
+                  <label for="thread-sender">Votre nom ou signature</label>
+                  <input type="text" id="thread-sender" placeholder="Ex. Vincent O. ou Maison Nyambe" required />
+                </div>
+                <div class="form-group">
+                  <label for="thread-body">Message pour caler le lieu ou l'horaire</label>
+                  <textarea id="thread-body" rows="3" placeholder="Ex. On se retrouve jeudi à 10h à l'atelier ?" required></textarea>
+                </div>
+                <button type="submit" class="btn-terracotta">Envoyer le message</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Sous-onglet 3 : Publier une proposition -->
+          <div id="ws-tab-publish" class="ws-panel">
+            <div class="form-card" style="max-width: 100%;">
+              <h2>Annoncer une disponibilité ou ouvrir une porte</h2>
+              <p class="form-intro">
+                Indiquez qui vous êtes, votre ville et le cadre concret de l'échange que vous souhaitez vivre.
+              </p>
+
+              <form id="publish-form">
+                <div class="form-group">
+                  <label for="pub-role">Vous êtes</label>
+                  <select id="pub-role" required>
+                    <option value="specialiste">Un professionnel / intervenant de passage</option>
+                    <option value="talent_local">Un talent local disponible</option>
+                    <option value="entreprise">Une structure / entreprise qui ouvre sa porte</option>
+                  </select>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="pub-name">Votre nom ou nom de la structure</label>
+                    <input type="text" id="pub-name" placeholder="Ex. Dr. Salifou B. ou Atelier Kora" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="pub-specialty">Domaine / Spécialité</label>
+                    <input type="text" id="pub-specialty" placeholder="Ex. Logistique agroalimentaire, Design produit..." required />
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="pub-city">Ville de rencontre</label>
+                    <input type="text" id="pub-city" placeholder="Ex. Douala, Yaoundé, Kribi..." required />
+                  </div>
+                  <div class="form-group">
+                    <label for="pub-dates">Période de disponibilité</label>
+                    <input type="text" id="pub-dates" placeholder="Ex. Du 14 au 18 déc. · Après-midis" required />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="pub-bio">Ce que vous proposez de partager sur le terrain</label>
+                  <textarea id="pub-bio" rows="4" placeholder="Décrivez en quelques phrases l'échange souhaité..." required></textarea>
+                </div>
+
+                <button type="submit" class="btn-terracotta">Publier ce créneau sur DaliDash</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Sous-onglet 4 : Mon profil -->
+          <div id="ws-tab-profile" class="ws-panel">
+            <div class="form-card">
+              <h2>Mon profil DaliDash</h2>
+              <p class="form-intro">Ces informations pré-remplissent vos propositions et vos Carnets Croisés.</p>
+              <form id="profile-edit-form">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="prof-city">Ma ville principale</label>
+                    <input type="text" id="prof-city" placeholder="Ex. Douala, Yaoundé..." />
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-specialty">Ma spécialité ou activité</label>
+                    <input type="text" id="prof-specialty" placeholder="Ex. Logistique, Artisanat, Agroalimentaire..." />
+                  </div>
+                </div>
+                <div class="hero-cta-row">
+                  <button type="submit" class="btn-terracotta">Enregistrer mon profil</button>
+                  <span id="profile-save-status" class="status-text"></span>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
-
-        <form id="carnet-comment-form">
-          <div class="form-group">
-            <label for="cc-author">Votre nom ou structure</label>
-            <input type="text" id="cc-author" placeholder="Ex. Marc-Antoine K. ou Atelier Kora" required />
-          </div>
-          <div class="form-group">
-            <label for="cc-body">Votre commentaire</label>
-            <textarea id="cc-body" rows="2" placeholder="Partagez un mot sur ce retour d'expérience..." required></textarea>
-          </div>
-          <button type="submit" class="btn-primary">Publier le commentaire</button>
-        </form>
       </div>
     </section>
   </main>
 
-  <!-- MODALE DE PRISE DE CONTACT -->
+  <!-- MODALE CONNEXION / INSCRIPTION -->
+  <div id="auth-modal" class="modal hidden no-print">
+    <div class="modal-box">
+      <div class="split-row" style="margin-bottom: 12px;">
+        <h3>Compte DaliDash</h3>
+        <button type="button" class="btn-outline" id="btn-close-auth">✕</button>
+      </div>
+      <p>Connectez-vous ou créez votre compte pour publier des créneaux et signer vos Carnets Croisés.</p>
+
+      <form id="auth-form">
+        <div class="form-group">
+          <label for="auth-name">Nom complet ou structure (pour inscription)</label>
+          <input type="text" id="auth-name" placeholder="Ex. Vincent O. ou Maison Nyambe" />
+        </div>
+        <div class="form-group">
+          <label for="auth-role">Votre statut</label>
+          <select id="auth-role">
+            <option value="talent_local">Talent local disponible</option>
+            <option value="specialiste">Professionnel de passage</option>
+            <option value="entreprise">Structure / Entreprise locale</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="auth-email">Adresse e-mail</label>
+          <input type="email" id="auth-email" placeholder="vous@exemple.com" required />
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Mot de passe</label>
+          <input type="password" id="auth-password" placeholder="Minimum 6 caractères" required />
+        </div>
+        <p id="auth-status" class="status-text" style="margin-bottom: 12px;"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="btn-signup">Créer un compte</button>
+          <button type="submit" class="btn-terracotta" id="btn-login">Se connecter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE PRISE DE CONTACT DIRECTE -->
   <div id="connect-modal" class="modal hidden no-print">
     <div class="modal-box">
       <h3>Proposer un temps d’échange</h3>
       <p id="modal-target-text"></p>
       <div class="form-group">
-        <label for="modal-contact">Votre nom &amp; moyen de contact (WhatsApp / Email)</label>
+        <label for="modal-contact">Votre nom &amp; contact (WhatsApp / Email)</label>
         <input type="text" id="modal-contact" placeholder="Ex. Jean-Paul N. · +237 6XX XX XX XX" />
       </div>
       <div class="form-group">
         <label for="modal-message">Votre message d'introduction</label>
-        <textarea id="modal-message" rows="3" placeholder="Bonjour, je serais ravi d'échanger avec vous autour de..."></textarea>
+        <textarea id="modal-message" rows="3" placeholder="Bonjour, suite à votre profil / Carnet Croisé, j'aimerais échanger autour de..."></textarea>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-outline" onclick="closeConnectModal()">Annuler</button>
-        <button type="button" class="btn-primary" onclick="confirmConnect()">Envoyer l'invitation</button>
+        <button type="button" class="btn-terracotta" onclick="confirmConnect()">Envoyer l'invitation</button>
       </div>
     </div>
   </div>
 
-  <!-- SDK Supabase + Configuration + Script principal -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="app.js"></script>

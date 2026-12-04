@@ -27,7 +27,7 @@ const demoCarnet = {
   junction_code: 'DDJ-261203-0001-3',
   likes_count: 0,
   city: 'Douala',
-  period: 'Novembre 2026',
+  period: 'Novembre 2026 · 2 demi-journées',
   specialist_name: 'Hélène M.',
   specialist_role: 'Stratégie Commerciale & Distribution',
   company_name: 'Maison Nyambe',
@@ -60,6 +60,14 @@ function escapeHtml(value = '') {
     .replace(/"/g, '&quot;');
 }
 
+function getInitials(name = '') {
+  const clean = String(name || '').trim();
+  if (!clean) return 'DD';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function generateObjectiveJunctionCode(seedNum = null) {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
@@ -88,9 +96,9 @@ function isValidJunctionFormat(code = '') {
 }
 
 function getRoleLabel(role) {
-  if (role === 'specialiste') return 'Spécialiste de passage';
-  if (role === 'talent_local') return 'Talent local disponible';
-  return 'Entreprise locale';
+  if (role === 'specialiste') return 'Professionnel de passage';
+  if (role === 'talent_local') return 'Talent local';
+  return 'Structure';
 }
 
 function getRoleBadgeClass(role) {
@@ -105,52 +113,102 @@ function getExchangeStatusLabel(status) {
   return 'En attente';
 }
 
-// --- 2. NAVIGATION ENTRE LES ONGLETS ---
+// --- 2. NAVIGATION ENTRE LES VUES & MON ESPACE ---
 const navButtons = document.querySelectorAll('.nav-btn');
 const views = document.querySelectorAll('.view');
+const wsNavButtons = document.querySelectorAll('.ws-nav-btn[data-ws-tab]');
+const wsPanels = document.querySelectorAll('.ws-panel');
 
-function switchView(viewName) {
+window.switchView = function(viewName) {
   navButtons.forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === viewName);
   });
   views.forEach(view => {
     view.classList.toggle('active', view.id === `view-${viewName}`);
   });
-  if (viewName === 'exchanges') {
+  if (viewName === 'exchanges' || viewName === 'workspace') {
     loadExchanges();
   }
-}
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.switchWorkspaceTab = function(tabName) {
+  switchView('workspace');
+  wsNavButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.wsTab === tabName);
+  });
+  wsPanels.forEach(panel => {
+    panel.classList.toggle('active', panel.id === `ws-tab-${tabName}`);
+  });
+  if (tabName === 'exchanges') {
+    loadExchanges();
+  }
+};
+
+window.openExploreWithRole = function(roleValue) {
+  const roleSelect = document.getElementById('filter-role');
+  if (roleSelect) roleSelect.value = roleValue;
+  syncRolePills(roleValue);
+  renderListings();
+  switchView('explore');
+};
+
+window.openPublishView = function() {
+  if (!currentUser) {
+    openAuthModal('Connectez-vous ou créez un compte pour publier un créneau.');
+    return;
+  }
+  switchWorkspaceTab('publish');
+};
 
 navButtons.forEach(btn => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
-// --- 3. COMPTES UTILISATEURS (SUPABASE AUTH + PROFILES) ---
-const toggleAuthFormBtn = document.getElementById('btn-toggle-auth-form');
+wsNavButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.wsTab) switchWorkspaceTab(btn.dataset.wsTab);
+  });
+});
+
+// --- 3. COMPTES UTILISATEURS (MODALE + SUPABASE AUTH + PROFILES) ---
+const authModal = document.getElementById('auth-modal');
+const openAuthBtn = document.getElementById('btn-open-auth');
+const closeAuthBtn = document.getElementById('btn-close-auth');
 const authForm = document.getElementById('auth-form');
-const authLoggedOut = document.getElementById('auth-logged-out');
-const authLoggedIn = document.getElementById('auth-logged-in');
 const authStatus = document.getElementById('auth-status');
 const signupBtn = document.getElementById('btn-signup');
 const logoutBtn = document.getElementById('btn-logout');
-const userDisplayName = document.getElementById('user-display-name');
+const topbarAvatar = document.getElementById('topbar-avatar');
+const topbarAuthLabel = document.getElementById('topbar-auth-label');
+const navWorkspaceBtn = document.getElementById('nav-workspace-btn');
+const wsGreeting = document.getElementById('ws-greeting');
 const userDisplayRole = document.getElementById('user-display-role');
 const userDisplayMeta = document.getElementById('user-display-meta');
-const toggleProfileEditBtn = document.getElementById('btn-toggle-profile-edit');
 const profileEditForm = document.getElementById('profile-edit-form');
 const profileSaveStatus = document.getElementById('profile-save-status');
 
-if (toggleAuthFormBtn && authForm) {
-  toggleAuthFormBtn.addEventListener('click', () => {
-    authForm.classList.toggle('hidden');
+function openAuthModal(note = '') {
+  if (authStatus) authStatus.textContent = note;
+  if (authModal) authModal.classList.remove('hidden');
+}
+
+function closeAuthModal() {
+  if (authModal) authModal.classList.add('hidden');
+}
+
+if (openAuthBtn) {
+  openAuthBtn.addEventListener('click', () => {
+    if (currentUser) {
+      switchWorkspaceTab('dashboard');
+    } else {
+      openAuthModal('');
+    }
   });
 }
 
-if (toggleProfileEditBtn && profileEditForm) {
-  toggleProfileEditBtn.addEventListener('click', () => {
-    profileEditForm.classList.toggle('hidden');
-    if (profileSaveStatus) profileSaveStatus.textContent = '';
-  });
+if (closeAuthBtn) {
+  closeAuthBtn.addEventListener('click', closeAuthModal);
 }
 
 function applyProfileToForm() {
@@ -175,18 +233,17 @@ function applyProfileToForm() {
 }
 
 function renderAuthUI() {
-  if (!authLoggedOut || !authLoggedIn) return;
-
   if (currentUser) {
-    authLoggedOut.classList.add('hidden');
-    authLoggedIn.classList.remove('hidden');
-
     const displayName = currentProfile?.full_name || currentUser.email || 'Membre';
     const role = currentProfile?.role || 'talent_local';
     const city = currentProfile?.city || '';
     const specialty = currentProfile?.specialty || '';
 
-    if (userDisplayName) userDisplayName.textContent = displayName;
+    if (topbarAvatar) topbarAvatar.textContent = getInitials(displayName);
+    if (topbarAuthLabel) topbarAuthLabel.textContent = displayName;
+    if (navWorkspaceBtn) navWorkspaceBtn.classList.remove('hidden');
+    if (wsGreeting) wsGreeting.textContent = `Bonjour ${displayName} 👋`;
+
     if (userDisplayRole) {
       userDisplayRole.textContent = getRoleLabel(role);
       userDisplayRole.className = `badge ${getRoleBadgeClass(role)}`;
@@ -194,7 +251,9 @@ function renderAuthUI() {
 
     if (userDisplayMeta) {
       const parts = [city, specialty].filter(Boolean);
-      userDisplayMeta.textContent = parts.length > 0 ? `· ${parts.join(' · ')}` : '';
+      userDisplayMeta.textContent = parts.length > 0
+        ? `${parts.join(' · ')} · Aperçu de votre activité sur DaliDash.`
+        : 'Aperçu de votre activité sur DaliDash.';
     }
 
     const profCityInput = document.getElementById('prof-city');
@@ -204,9 +263,10 @@ function renderAuthUI() {
 
     applyProfileToForm();
   } else {
-    authLoggedOut.classList.remove('hidden');
-    authLoggedIn.classList.add('hidden');
-    if (profileEditForm) profileEditForm.classList.add('hidden');
+    if (topbarAvatar) topbarAvatar.textContent = '?';
+    if (topbarAuthLabel) topbarAuthLabel.textContent = 'Se connecter';
+    if (navWorkspaceBtn) navWorkspaceBtn.classList.add('hidden');
+    if (wsGreeting) wsGreeting.textContent = 'Bonjour 👋';
   }
 }
 
@@ -267,9 +327,8 @@ if (profileEditForm) {
     renderAuthUI();
     if (profileSaveStatus) profileSaveStatus.textContent = 'Profil enregistré.';
     setTimeout(() => {
-      profileEditForm.classList.add('hidden');
       if (profileSaveStatus) profileSaveStatus.textContent = '';
-    }, 1200);
+    }, 1500);
   });
 }
 
@@ -317,9 +376,10 @@ if (authForm) {
 
     currentUser = data.user;
     await fetchOrCreateProfile(currentUser);
-    authForm.classList.add('hidden');
     authForm.reset();
     if (authStatus) authStatus.textContent = '';
+    closeAuthModal();
+    switchWorkspaceTab('dashboard');
   });
 }
 
@@ -352,9 +412,10 @@ if (signupBtn) {
     if (data.user && data.session) {
       currentUser = data.user;
       await fetchOrCreateProfile(currentUser, fullName, role);
-      authForm.classList.add('hidden');
       authForm.reset();
       if (authStatus) authStatus.textContent = '';
+      closeAuthModal();
+      switchWorkspaceTab('dashboard');
     } else {
       if (authStatus) authStatus.textContent = 'Compte créé ! Vérifiez votre boîte mail si la confirmation par e-mail est activée, puis connectez-vous.';
     }
@@ -370,10 +431,11 @@ if (logoutBtn) {
     renderAuthUI();
     renderListings();
     renderExchanges();
+    switchView('home');
   });
 }
 
-// --- 4. CHARGEMENT ET AFFICHAGE DES CRÉNEAUX ---
+// --- 4. CHARGEMENT ET FILTRAGE DES CRÉNEAUX (EXPLORER) ---
 async function loadListings() {
   if (!supabaseClient) {
     listings = [...fallbackListings];
@@ -396,27 +458,46 @@ async function loadListings() {
 }
 
 const listingsGrid = document.getElementById('listings-grid');
+const filterKeyword = document.getElementById('filter-keyword');
 const filterRole = document.getElementById('filter-role');
 const filterCity = document.getElementById('filter-city');
+const filterCitySide = document.getElementById('filter-city-side');
 const filterMyListings = document.getElementById('filter-my-listings');
+const rolePills = document.querySelectorAll('#role-pills .chip');
+const runSearchBtn = document.getElementById('btn-run-search');
+const applyFiltersBtn = document.getElementById('btn-apply-filters');
+
+function syncRolePills(roleValue) {
+  rolePills.forEach(chip => {
+    chip.classList.toggle('active', chip.dataset.role === roleValue);
+  });
+}
 
 function renderListings() {
   if (!listingsGrid) return;
+  const kwValue = filterKeyword ? filterKeyword.value.trim().toLowerCase() : '';
   const roleValue = filterRole ? filterRole.value : 'all';
-  const cityValue = filterCity ? filterCity.value.trim().toLowerCase() : '';
+  const cityTop = filterCity ? filterCity.value.trim().toLowerCase() : '';
+  const citySide = filterCitySide ? filterCitySide.value.trim().toLowerCase() : '';
+  const cityValue = cityTop || citySide;
   const onlyMineListings = filterMyListings ? filterMyListings.checked : false;
 
   const filtered = listings.filter(item => {
     const matchRole = roleValue === 'all' || item.role === roleValue;
     const matchCity = !cityValue || (item.city && item.city.toLowerCase().includes(cityValue));
+    const haystack = [item.name, item.specialty, item.topic, item.bio, item.city]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    const matchKw = !kwValue || haystack.includes(kwValue);
     const matchMine = !onlyMineListings || (currentUser && item.user_id === currentUser.id);
-    return matchRole && matchCity && matchMine;
+    return matchRole && matchCity && matchKw && matchMine;
   });
 
   if (filtered.length === 0) {
     listingsGrid.innerHTML = `
-      <p style="color: var(--muted); grid-column: 1 / -1;">
-        Aucun créneau disponible ne correspond à ce filtre pour le moment.
+      <p class="muted-text" style="grid-column: 1 / -1;">
+        Aucun créneau disponible ne correspond à ces critères pour le moment.
       </p>`;
     return;
   }
@@ -431,17 +512,23 @@ function renderListings() {
       <article class="card">
         <div class="card-meta">
           <span class="badge ${badgeClass}">${badgeLabel}</span>
-          <span class="card-location">${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
+          <span class="card-location">📍 ${escapeHtml(item.city)} · ${escapeHtml(item.dates)}</span>
         </div>
-        <h3>${safeName} — ${escapeHtml(item.specialty)}</h3>
+        <div class="listing-identity">
+          <div class="avatar-circle small">${escapeHtml(getInitials(item.name))}</div>
+          <div>
+            <h3>${safeName}</h3>
+            <p class="role-label">${escapeHtml(item.specialty)}</p>
+          </div>
+        </div>
         <p class="card-desc">${escapeHtml(item.bio)}</p>
         <div class="card-footer">
           <span class="card-topic">Sujet : ${escapeHtml(item.topic)}</span>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div class="card-actions-inline">
             ${currentUser && item.user_id === currentUser.id
               ? `<button type="button" class="btn-outline" onclick="deleteListing(${item.id})">Clôturer</button>`
               : ''}
-            <button type="button" class="btn-outline" onclick="openConnectModal('${safeJsName}')">
+            <button type="button" class="btn-terracotta" onclick="openConnectModal('${safeJsName}')">
               Proposer un échange
             </button>
           </div>
@@ -451,9 +538,44 @@ function renderListings() {
   }).join('');
 }
 
-if (filterRole) filterRole.addEventListener('change', renderListings);
-if (filterCity) filterCity.addEventListener('input', renderListings);
+rolePills.forEach(chip => {
+  chip.addEventListener('click', () => {
+    const val = chip.dataset.role;
+    if (filterRole) filterRole.value = val;
+    syncRolePills(val);
+    renderListings();
+  });
+});
+
+if (filterRole) {
+  filterRole.addEventListener('change', () => {
+    syncRolePills(filterRole.value);
+    renderListings();
+  });
+}
+
+if (filterCity) {
+  filterCity.addEventListener('input', () => {
+    if (filterCitySide && filterCitySide.value !== filterCity.value) {
+      filterCitySide.value = filterCity.value;
+    }
+    renderListings();
+  });
+}
+
+if (filterCitySide) {
+  filterCitySide.addEventListener('input', () => {
+    if (filterCity && filterCity.value !== filterCitySide.value) {
+      filterCity.value = filterCitySide.value;
+    }
+    renderListings();
+  });
+}
+
+if (filterKeyword) filterKeyword.addEventListener('input', renderListings);
 if (filterMyListings) filterMyListings.addEventListener('change', renderListings);
+if (runSearchBtn) runSearchBtn.addEventListener('click', renderListings);
+if (applyFiltersBtn) applyFiltersBtn.addEventListener('click', renderListings);
 
 // --- 5. PUBLICATION ET CLÔTURE D'UN CRÉNEAU ---
 const publishForm = document.getElementById('publish-form');
@@ -507,8 +629,9 @@ window.deleteListing = async function(listingId) {
   renderListings();
 };
 
-// --- 6. MES ÉCHANGES (INVITATIONS + STATUTS + MESSAGERIE DE PRÉPARATION) ---
+// --- 6. MES ÉCHANGES & PROCHAINES RENCONTRES ---
 const exchangesList = document.getElementById('exchanges-list');
+const upcomingListEl = document.getElementById('ws-upcoming-list');
 const refreshExchangesBtn = document.getElementById('btn-refresh-exchanges');
 const filterExchangeStatus = document.getElementById('filter-exchange-status');
 const filterMyExchanges = document.getElementById('filter-my-exchanges');
@@ -519,6 +642,22 @@ const threadMessagesEl = document.getElementById('thread-messages');
 const threadMessageForm = document.getElementById('thread-message-form');
 const closeThreadBtn = document.getElementById('btn-close-thread');
 
+function renderUpcomingWidget() {
+  if (!upcomingListEl) return;
+  const activeItems = exchanges.filter(inv => (inv.status || 'en_attente') !== 'effectue').slice(0, 3);
+  if (activeItems.length === 0) {
+    upcomingListEl.innerHTML = `<p class="muted-text">Aucune rencontre planifiée pour le moment.</p>`;
+    return;
+  }
+  upcomingListEl.innerHTML = activeItems.map(inv => `
+    <div class="upcoming-item">
+      <span class="upcoming-tag">${escapeHtml(getExchangeStatusLabel(inv.status || 'en_attente'))}</span>
+      <strong>Échange avec ${escapeHtml(inv.target_name || 'un membre')}</strong>
+      <p>${escapeHtml(inv.sender_contact || '')}</p>
+    </div>
+  `).join('');
+}
+
 function renderExchanges() {
   const badgeEl = document.getElementById('exchanges-badge');
   if (badgeEl) {
@@ -526,6 +665,8 @@ function renderExchanges() {
     badgeEl.textContent = String(pendingCount);
     badgeEl.classList.toggle('hidden', pendingCount === 0);
   }
+
+  renderUpcomingWidget();
 
   if (!exchangesList) return;
   const statusFilter = filterExchangeStatus ? filterExchangeStatus.value : 'all';
@@ -549,7 +690,7 @@ function renderExchanges() {
   });
 
   if (visibleExchanges.length === 0) {
-    exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
+    exchangesList.innerHTML = `<p class="muted-text" style="grid-column: 1 / -1;">Aucune proposition d'échange ne correspond à ce filtre.</p>`;
     return;
   }
 
@@ -570,11 +711,11 @@ function renderExchanges() {
             <option value="convenu" ${st === 'convenu' ? 'selected' : ''}>Échange convenu</option>
             <option value="effectue" ${st === 'effectue' ? 'selected' : ''}>Rencontre effectuée</option>
           </select>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div class="card-actions-inline">
             <button type="button" class="btn-outline" onclick="openExchangeThread(${inv.id})">
-              Discuter / Caler RDV
+              Discuter
             </button>
-            <button type="button" class="btn-outline" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
+            <button type="button" class="btn-terracotta" onclick="openCarnetFromExchange('${safeJsTarget}', ${inv.id})">
               Rédiger un Carnet
             </button>
           </div>
@@ -590,17 +731,17 @@ async function loadThreadMessages(invitationId) {
 
   const initialNote = inv && inv.message
     ? `
-      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
+      <div class="thread-msg">
+        <div class="thread-msg-meta">
           <strong>${escapeHtml(inv.sender_contact || 'Initiateur')}</strong> · Proposition initiale
         </div>
-        <div style="font-size: 0.9rem;">${escapeHtml(inv.message)}</div>
+        <div>${escapeHtml(inv.message)}</div>
       </div>
     `
     : '';
 
   if (!supabaseClient) {
-    threadMessagesEl.innerHTML = initialNote || `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour charger les messages.</p>`;
+    threadMessagesEl.innerHTML = initialNote || `<p class="muted-text">Connectez Supabase pour charger les messages.</p>`;
     return;
   }
 
@@ -611,7 +752,7 @@ async function loadThreadMessages(invitationId) {
     .order('created_at', { ascending: true });
 
   if (error) {
-    threadMessagesEl.innerHTML = initialNote + `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement messages : ${escapeHtml(error.message)}</p>`;
+    threadMessagesEl.innerHTML = initialNote + `<p class="muted-text">Erreur chargement messages : ${escapeHtml(error.message)}</p>`;
     return;
   }
 
@@ -620,16 +761,16 @@ async function loadThreadMessages(invitationId) {
       ? new Date(msg.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
       : '';
     return `
-      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;">
-        <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 4px;">
+      <div class="thread-msg">
+        <div class="thread-msg-meta">
           <strong>${escapeHtml(msg.sender_name || 'Participant')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
         </div>
-        <div style="font-size: 0.9rem;">${escapeHtml(msg.body || '')}</div>
+        <div>${escapeHtml(msg.body || '')}</div>
       </div>
     `;
   }).join('');
 
-  threadMessagesEl.innerHTML = (initialNote + repliesHtml) || `<p style="color: var(--muted); font-size: 0.9rem;">Aucun message dans ce fil pour le moment.</p>`;
+  threadMessagesEl.innerHTML = (initialNote + repliesHtml) || `<p class="muted-text">Aucun message dans ce fil pour le moment.</p>`;
   threadMessagesEl.scrollTop = threadMessagesEl.scrollHeight;
 }
 
@@ -716,7 +857,7 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
     const formTitle = document.getElementById('carnet-form-title');
     const submitBtn = document.getElementById('btn-submit-carnet');
     if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
+    if (submitBtn) submitBtn.textContent = 'Enregistrer le Carnet Croisé';
   }
   const compInput = document.getElementById('c-comp-name');
   if (compInput && partnerName) {
@@ -744,7 +885,7 @@ window.openCarnetFromExchange = function(partnerName, exchangeId = null) {
 async function loadExchanges() {
   if (!supabaseClient) {
     if (exchangesList) {
-      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
+      exchangesList.innerHTML = `<p class="muted-text" style="grid-column: 1 / -1;">Connectez Supabase pour consulter les propositions d'échange.</p>`;
     }
     return;
   }
@@ -756,7 +897,7 @@ async function loadExchanges() {
 
   if (error) {
     if (exchangesList) {
-      exchangesList.innerHTML = `<p style="color: var(--muted); grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
+      exchangesList.innerHTML = `<p class="muted-text" style="grid-column: 1 / -1;">Impossible de charger les échanges : ${escapeHtml(error.message)}</p>`;
     }
     return;
   }
@@ -777,7 +918,7 @@ if (filterMyExchanges) {
   filterMyExchanges.addEventListener('change', renderExchanges);
 }
 
-// --- 7. GESTION COMPLÈTE DES CARNETS CROISÉS ---
+// --- 7. GESTION COMPLÈTE DES CARNETS CROISÉS & CONTACT DIRECT ---
 const carnetSelector = document.getElementById('carnet-selector');
 const carnetSearch = document.getElementById('carnet-search');
 const carnetCreator = document.getElementById('carnet-creator');
@@ -789,10 +930,13 @@ const reciprocityStatusEl = document.getElementById('carnet-reciprocity-status')
 const toggleCounterpartBtn = document.getElementById('btn-toggle-counterpart');
 const counterpartForm = document.getElementById('counterpart-form');
 const cpSaveStatus = document.getElementById('cp-save-status');
+const contactSpecBtn = document.getElementById('btn-contact-spec');
+const contactCompBtn = document.getElementById('btn-contact-comp');
 
 function renderCarnetSheet(carnet) {
   if (!carnet) return;
   currentCarnet = carnet;
+
   document.getElementById('doc-ref').textContent = `#${carnet.ref_code}`;
   document.getElementById('doc-meta').textContent = `${carnet.city} · ${carnet.period}`;
   document.getElementById('doc-spec-name').textContent = carnet.specialist_name;
@@ -801,11 +945,16 @@ function renderCarnetSheet(carnet) {
   document.getElementById('doc-comp-act').textContent = carnet.company_activity;
   document.getElementById('doc-context').textContent = carnet.context_summary;
 
+  const specAv = document.getElementById('doc-spec-avatar');
+  const compAv = document.getElementById('doc-comp-avatar');
+  if (specAv) specAv.textContent = getInitials(carnet.specialist_name);
+  if (compAv) compAv.textContent = getInitials(carnet.company_name);
+
   const juncEl = document.getElementById('doc-junction-code');
   if (juncEl) {
     juncEl.textContent = carnet.junction_code
-      ? `Code de jonction : ${carnet.junction_code}`
-      : 'Code de jonction : —';
+      ? `Code : ${carnet.junction_code}`
+      : 'Code : —';
   }
 
   const likesCountEl = document.getElementById('doc-likes-count');
@@ -816,44 +965,70 @@ function renderCarnetSheet(carnet) {
     const alreadyLiked = localStorage.getItem(`dd_liked_${carnet.ref_code}`) === '1';
     likeBtnEl.disabled = alreadyLiked;
     likeBtnEl.textContent = alreadyLiked
-      ? `Carnet apprécié (${currentLikes})`
-      : `Apprécier ce Carnet (${currentLikes})`;
+      ? `Échange salué (${currentLikes})`
+      : `Saluer cet échange (${currentLikes})`;
   }
 
   const specValid = carnet.specialist_validated !== false;
   const compValid = carnet.company_validated !== false;
+  const validatedPill = document.getElementById('doc-validated-pill');
+  if (validatedPill) {
+    if (specValid && compValid) {
+      validatedPill.textContent = '✓ Témoignages validés';
+      validatedPill.classList.remove('pending');
+    } else {
+      validatedPill.textContent = '◐ Validation croisée en cours';
+      validatedPill.classList.add('pending');
+    }
+  }
 
-  document.getElementById('doc-m1-author').textContent = `Regard de ${carnet.specialist_name}`;
-  document.getElementById('doc-m1-target').textContent = `sur ${carnet.company_name}`;
+  document.getElementById('doc-m1-author').textContent = `Témoignage de ${carnet.specialist_name}`;
+  document.getElementById('doc-m1-target').textContent = carnet.company_name;
   document.getElementById('doc-m1-quote').textContent = `« ${carnet.specialist_review} »`;
   const m1Sign = document.getElementById('doc-m1-sign');
   if (m1Sign) {
-    m1Sign.textContent = specValid
-      ? 'Témoignage signé · Échange réel confirmé'
-      : 'En attente de validation du spécialiste / talent';
+    m1Sign.innerHTML = specValid
+      ? `✓ Validé · Regard sur <strong>${escapeHtml(carnet.company_name)}</strong>`
+      : `En attente de validation · Regard sur <strong>${escapeHtml(carnet.company_name)}</strong>`;
   }
 
-  document.getElementById('doc-m2-author').textContent = `Regard de ${carnet.company_name}`;
-  document.getElementById('doc-m2-target').textContent = `sur ${carnet.specialist_name}`;
+  document.getElementById('doc-m2-author').textContent = `Témoignage de ${carnet.company_name}`;
+  document.getElementById('doc-m2-target').textContent = carnet.specialist_name;
   document.getElementById('doc-m2-quote').textContent = `« ${carnet.company_review} »`;
   const m2Sign = document.getElementById('doc-m2-sign');
   if (m2Sign) {
-    m2Sign.textContent = compValid
-      ? 'Témoignage signé · Échange réel confirmé'
-      : 'En attente de validation de l’entreprise / projet';
+    m2Sign.innerHTML = compValid
+      ? `✓ Validé · Regard sur <strong>${escapeHtml(carnet.specialist_name)}</strong>`
+      : `En attente de validation · Regard sur <strong>${escapeHtml(carnet.specialist_name)}</strong>`;
   }
 
   if (reciprocityStatusEl) {
     if (specValid && compValid) {
-      reciprocityStatusEl.textContent = 'Réciprocité complète : les deux regards sont consignés et validés.';
+      reciprocityStatusEl.textContent = 'Réciprocité complète';
     } else if (!compValid) {
-      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.company_name} sur ${carnet.specialist_name}.`;
+      reciprocityStatusEl.textContent = `Attente validation de ${carnet.company_name}`;
     } else {
-      reciprocityStatusEl.textContent = `En attente du regard validé de ${carnet.specialist_name} sur ${carnet.company_name}.`;
+      reciprocityStatusEl.textContent = `Attente validation de ${carnet.specialist_name}`;
     }
   }
 
   loadCarnetComments(carnet.ref_code);
+}
+
+if (contactSpecBtn) {
+  contactSpecBtn.addEventListener('click', () => {
+    if (currentCarnet?.specialist_name) {
+      openConnectModal(`${currentCarnet.specialist_name} (réf. Carnet #${currentCarnet.ref_code})`);
+    }
+  });
+}
+
+if (contactCompBtn) {
+  contactCompBtn.addEventListener('click', () => {
+    if (currentCarnet?.company_name) {
+      openConnectModal(`${currentCarnet.company_name} (réf. Carnet #${currentCarnet.ref_code})`);
+    }
+  });
 }
 
 function populateCarnetSelector() {
@@ -921,9 +1096,7 @@ async function loadCarnets() {
 if (carnetSelector) {
   carnetSelector.addEventListener('change', () => {
     const chosen = carnets.find(c => c.ref_code === carnetSelector.value);
-    if (chosen) {
-      renderCarnetSheet(chosen);
-    }
+    if (chosen) renderCarnetSheet(chosen);
   });
 }
 
@@ -945,7 +1118,7 @@ if (toggleCarnetFormBtn && carnetCreator && carnetForm) {
     const formTitle = document.getElementById('carnet-form-title');
     const submitBtn = document.getElementById('btn-submit-carnet');
     if (formTitle) formTitle.textContent = 'Consigner une rencontre réelle (Carnet Croisé)';
-    if (submitBtn) submitBtn.textContent = 'Enregistrer et générer le Carnet Croisé';
+    if (submitBtn) submitBtn.textContent = 'Enregistrer le Carnet Croisé';
     carnetCreator.classList.toggle('hidden');
   });
 }
@@ -1165,7 +1338,7 @@ async function loadCarnetComments(carnetRef) {
   if (!commentsListEl) return;
 
   if (!supabaseClient) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Connectez Supabase pour afficher les commentaires.</p>`;
+    commentsListEl.innerHTML = `<p class="muted-text">Connectez Supabase pour afficher les échanges.</p>`;
     return;
   }
 
@@ -1176,12 +1349,12 @@ async function loadCarnetComments(carnetRef) {
     .order('created_at', { ascending: true });
 
   if (error) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">Erreur chargement commentaires : ${escapeHtml(error.message)}</p>`;
+    commentsListEl.innerHTML = `<p class="muted-text">Erreur chargement commentaires : ${escapeHtml(error.message)}</p>`;
     return;
   }
 
   if (!data || data.length === 0) {
-    commentsListEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Aucun commentaire sur ce Carnet pour le moment.</p>`;
+    commentsListEl.innerHTML = `<p class="muted-text">Aucun commentaire sur ce Carnet pour le moment.</p>`;
     return;
   }
 
@@ -1190,11 +1363,11 @@ async function loadCarnetComments(carnetRef) {
       ? new Date(comment.created_at).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
       : '';
     return `
-      <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
-        <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 4px;">
+      <div class="comment-bubble">
+        <div class="comment-meta">
           <strong>${escapeHtml(comment.author_name || 'Membre')}</strong>${dateLabel ? ` · ${escapeHtml(dateLabel)}` : ''}
         </div>
-        <div style="font-size: 0.92rem;">${escapeHtml(comment.body || '')}</div>
+        <div>${escapeHtml(comment.body || '')}</div>
       </div>
     `;
   }).join('');
@@ -1267,7 +1440,7 @@ if (lookupJunctionBtn && lookupJunctionInput) {
   });
 }
 
-// --- 8. MODALE DE PRISE DE CONTACT ---
+// --- 8. MODALE DE PRISE DE CONTACT DIRECTE ---
 const connectModal = document.getElementById('connect-modal');
 const modalTargetText = document.getElementById('modal-target-text');
 const modalContact = document.getElementById('modal-contact');
@@ -1275,7 +1448,7 @@ const modalMessage = document.getElementById('modal-message');
 
 window.openConnectModal = function(targetName) {
   selectedTargetName = targetName;
-  if (modalTargetText) modalTargetText.textContent = `Vous proposez un temps d'échange physique avec ${targetName}.`;
+  if (modalTargetText) modalTargetText.textContent = `Vous proposez un temps d'échange réel avec ${targetName}.`;
   if (modalContact) modalContact.value = currentProfile?.full_name ? `${currentProfile.full_name} · ` : '';
   if (modalMessage) modalMessage.value = '';
   if (connectModal) connectModal.classList.remove('hidden');
